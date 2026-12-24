@@ -50,6 +50,13 @@ Results on 25 Dec 2026, rules only, fake TMS:
 | Challenge set, first run | **84/87** | Our honest estimate for unseen messages |
 | Challenge set, now | 87/87 | After fixing those three, so no longer blind |
 
+Results against the **real TMS sandbox**, same day, app running locally:
+
+| Check | Result |
+|---|---|
+| `live_check`: English address, Hinglish re-attempt, Hindi prepaid, Tamil return, Hindi opt-out | 5/5, exactly one write each |
+| 16 bookings in four languages during a full sync, with real 500s | 16/16 booked exactly once; slowest "yes" 0.5s; 2,000 of 2,000 NDRs synced |
+
 ## Test hooks (`EVAL_HOOKS_ENABLED=true`)
 - `POST /api/eval/conversations` with `{"awb", "tms_api_key"}` returns `{"conversation_id", "messages": [{"text"}]}`
 - `POST /api/eval/conversations/{id}/messages` with `{"text"}` returns `{"messages": [{"text"}]}` after any TMS write has finished
@@ -66,7 +73,8 @@ Keep exactly one instance. Render's free plan sleeps after 15 idle minutes, and 
 Every setting is explained in [.env.example](.env.example).
 
 ## Known limits
-- The TMS docs do not publish response formats. Until `probe_tms` has been run, our reading of them is an assumption.
+- The TMS docs do not describe the webhook body, so we only look for an AWB in it and read everything else from the API.
+- The pincode check returns no city. We know the city for the ten pilot cities; elsewhere the city on record is kept.
 - Hindi and Tamil replies need a native speaker's review. Tamil typed in Roman letters is understood, but answered in Tamil script.
 - A confirmed booking cannot be changed in chat; it goes to the desk.
 - Masking catches known names, common names, phones, emails and addresses. An unusual third person's name could pass.

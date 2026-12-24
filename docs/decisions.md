@@ -19,12 +19,19 @@
 | **One server process** | The limiter and locks stay simple and correct. Data is in Postgres, so restarts are safe. | To scale out, move both to Postgres or Redis |
 | **Polling every 3-4 seconds in chat and console** | Simple and survives reconnects. | Slight delay |
 
-## Assumptions to confirm against the live TMS
-The docs page does not publish response formats. `scripts/probe_tms.py` checks each of these:
-- where the NDR list, next page and serviceable flag appear
-- how a shipment shows a re-attempt, address, prepaid, return and opt-out (`shows()` in `app/tms.py`)
-- what happens when a second booking is sent with a new key
-- slot hours: we close today's slots at 9:00, 12:00 and 16:00 IST
+## What the live TMS taught us (25 Dec 2026)
+The docs page has no response formats, so we probed the sandbox (`scripts/probe_tms.py`).
+
+| Finding | What we did |
+|---|---|
+| A second booking with a new key is **accepted** and overwrites the first | Confirms the client's fear. Our one-decision rule must live on our side. |
+| Switching to prepaid shows as `PREPAID_PENDING` | Read-back first missed it; fixed |
+| Rejections carry a code (`SUNDAY`, `NOT_SERVICEABLE`) | A refused pincode now leads to a new question, not a dead end |
+| The pincode check returns no city | Small postal prefix table for the ten pilot cities |
+| Bookings made during a sync shift later pages, so a forward sync missed 16 of 2,000 NDRs | Sync reads the last page first |
+| A sync used up the shared limit and one "yes" took 23.7s | Sync slows to 4 calls a minute while anyone is chatting; the same test then took 0.5s |
+
+Still an assumption: slot hours. We close today's slots at 9:00, 12:00 and 16:00 IST.
 
 ## Pincode check (B2)
 We use the TMS endpoint `GET /v1/pincodes/{pincode}`, so no separate dataset is needed. It runs before every address write, on the customer's new pincode or on the one already on record. If the TMS cannot answer, we continue: the TMS also rejects pincodes it does not serve.

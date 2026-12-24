@@ -40,6 +40,8 @@ Start with two brands and keep similar brands outside the pilot for comparison.
 
 **100% on your samples. Really?** The samples repeat a few sentence patterns, so 300/300 proves little, and we saw them all while building. Our own harder set scored 84/87 the first time. That is the more honest number. The set is now in the tests, so its current 100% is only a regression check.
 
+**What did the real TMS teach you that your tests did not?** Bookings made during a sync move later pages up, so we were missing shipments: 16 of 2,000. We now read the last page first. We found it only by running a full sync and live chats together.
+
 **What happens with "parso" on a Friday?** That is a Sunday. The bot says there is no Sunday delivery and offers real days.
 
 **Does private data reach the LLM?** Addresses are read locally and removed. Known names, phones, emails and long numbers are masked. Limit: an unusual third person's name in free text could slip through.
