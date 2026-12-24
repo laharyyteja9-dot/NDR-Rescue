@@ -94,3 +94,22 @@ async def test_llm_cannot_cause_a_write_by_itself(world, chat, monkeypatch):
     world.add("A1")
     await chat("A1", "zxcv qwer asdf")
     assert not world.effects["A1"]
+
+
+async def test_anthropic_request_leaves_room_for_the_answer(world, chat, monkeypatch):
+    """Haiku 5.5 thinks by default, and thinking would eat the 200 token limit."""
+    import httpx
+    seen = []
+
+    def api(req):
+        seen.append((dict(req.headers), json.loads(req.content)))
+        return httpx.Response(200, json={"content": [{"type": "text", "text": '{"intents":["return"],"day":"none","slot":"none","language":"en"}'}],
+                                         "usage": {"input_tokens": 900, "output_tokens": 40}})
+    for k, v in (("llm_provider", "anthropic"), ("llm_key", "x"), ("llm_model", "claude-haiku-5-5"), ("llm_in_inr", 10.0), ("llm_out_inr", 50.0)):
+        monkeypatch.setattr(settings, k, v)
+    monkeypatch.setattr(llm, "_http", httpx.AsyncClient(transport=httpx.MockTransport(api)))
+    world.add("A1")
+    _, r = await chat("A1", "the parcel bores me nowadays honestly")
+    from app import metrics
+    assert "return this order" in r[1][0] and seen[0][1]["thinking"] == {"type": "disabled"} and seen[0][0]["anthropic-version"] == "2026-10-21"
+    assert (await metrics.compute())["values"]["llm_ok"] == "1 of 1"

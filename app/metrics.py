@@ -1,5 +1,5 @@
 import statistics
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 from .db import conversations as C, llm_usage, one, rows, shipments as S, writes as W
 
 DEFS = {
@@ -12,6 +12,7 @@ DEFS = {
     "within_30": "Contacted within 30 minutes of the failed attempt, divided by contacted.",
     "needs_ops": "Conversations waiting for a person right now.",
     "unconfirmed": "Updates the TMS has not confirmed yet. Customers were told 'being processed', never 'done'.",
+    "llm_ok": "Messages the rules could not read, where the AI model gave a usable answer, out of all times we asked it. If the first number is 0, check the LLM key.",
     "cost": "LLM cost in rupees divided by rescued conversations. Excludes hosting, WhatsApp and call charges.",
 }
 
@@ -28,8 +29,9 @@ async def compute(brand=None):
     fast = [c for c in con if c["attempted_at"] and c["contacted_at"] - c["attempted_at"] <= 1800]
     cost = (await one(select(func.coalesce(func.sum(llm_usage.c.inr), 0).label("n"))))["n"]
     pend = (await one(select(func.count().label("n")).select_from(W).where(W.c.state.in_(["queued", "pending"]))))["n"]
+    ask = await one(select(func.count().label("n"), func.coalesce(func.sum(case((llm_usage.c.ok.is_(True), 1), else_=0)), 0).label("ok")).select_from(llm_usage))
     pct = lambda a, b: round(100 * len(a) / len(b), 1) if b else None
     return {"values": {"contacted": len(con), "replied": sum(bool(c["customer_replied"]) for c in con), "resolved": len(res), "rescued": len(saved),
                        "rescued_pct": pct(saved, con), "median_minutes": round(statistics.median(mins), 1) if mins else None, "within_30": pct(fast, con),
-                       "needs_ops": sum(bool(c["needs_ops"]) for c in cs), "unconfirmed": pend,
+                       "needs_ops": sum(bool(c["needs_ops"]) for c in cs), "unconfirmed": pend, "llm_ok": f"{ask['ok']} of {ask['n']}" if ask["n"] and not brand else None,
                        "cost": round(cost / len(saved), 3) if saved and not brand else None}, "definitions": DEFS}

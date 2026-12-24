@@ -46,9 +46,12 @@ async def _call(user):
     global _http
     _http = _http or httpx.AsyncClient()
     if settings.llm_provider == "anthropic":
+        # Thinking is on by default and counts against max_tokens, which would cut our short JSON off.
+        # Haiku 5.5 lets us turn it off; newer larger models do not, so they get room instead.
+        extra = {"max_tokens": 200, "thinking": {"type": "disabled"}} if settings.llm_model.startswith("claude-haiku-5") else {"max_tokens": 1500}
         r = await _http.post((settings.llm_base or "https://api.anthropic.com") + "/v1/messages", timeout=settings.llm_timeout,
-                             headers={"x-api-key": settings.llm_key, "anthropic-version": "2023-06-01"},
-                             json={"model": settings.llm_model, "max_tokens": 200, "system": SYSTEM, "messages": [{"role": "user", "content": user}]})
+                             headers={"x-api-key": settings.llm_key, "anthropic-version": "2026-10-21"},
+                             json={"model": settings.llm_model, **extra, "system": SYSTEM, "messages": [{"role": "user", "content": user}]})
         r.raise_for_status()
         b = r.json()
         return "".join(c.get("text", "") for c in b["content"]), b["usage"]["input_tokens"], b["usage"]["output_tokens"]
@@ -71,7 +74,7 @@ async def classify(masked: str, asked: str, conv_id: str) -> dict | None:
         text, tin, tout = await _call(json.dumps({"we_last_asked_about": asked, "customer_reply": masked}, ensure_ascii=False))
         out = validate(text)
     except Exception as e:
-        log.warning("LLM failed, using rules only: %s", type(e).__name__)
+        log.warning("LLM failed, using rules only: %s %s", type(e).__name__, getattr(getattr(e, "response", None), "status_code", ""))
     inr = tin / 1e6 * settings.llm_in_inr + tout / 1e6 * settings.llm_out_inr
     await run(llm_usage.insert().values(conv_id=conv_id, tokens_in=tin, tokens_out=tout, inr=inr, ms=(time.monotonic() - start) * 1000,
                                         ok=out is not None, created=ts()))
