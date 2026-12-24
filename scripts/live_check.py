@@ -10,6 +10,7 @@ import httpx
 from app.tms import _dicts, items_of, shows
 from scripts import probe_tms as P
 
+EVENT = {"address": "ADDRESS_UPDATED", "reattempt": "REATTEMPT_SCHEDULED", "prepaid": "PAYMENT_LINK_SENT", "rto": "RTO_CONFIRMED", "opt_out": "CUSTOMER_OPTED_OUT"}
 app = httpx.Client(base_url=sys.argv[1].rstrip("/"), timeout=120)
 
 
@@ -43,10 +44,10 @@ def main():
             slow = max(slow, time.time() - t)
         ship = P.call("GET", f"/v1/shipments/{awb}").json()
         ok = shows(ship, kind, want)
-        # Count matching timeline entries. If this prints 0, check the entry names in the probe output.
-        n = sum(shows(d, kind, want) for v in ship.values() if isinstance(v, list) for d in v if isinstance(d, dict)) if isinstance(ship, dict) else 0
-        failed += not ok or n > 1
-        print(f"{name:<11} {kind:<10} in TMS: {'yes' if ok else 'NO':<4} timeline entries: {n}  slowest reply: {slow:.1f}s")
+        written = [e["event"] for e in ship["timeline"] if e["event"] in EVENT.values()]
+        n, ok = len(written), ok and written == [EVENT[kind]]      # exactly this write, and no other
+        failed += not ok
+        print(f"{name:<11} {kind:<10} in TMS: {'yes' if ok else 'NO':<4} writes: {n}  slowest reply: {slow:.1f}s")
     print("\nFAILED" if failed else "\nAll good")
     return failed
 

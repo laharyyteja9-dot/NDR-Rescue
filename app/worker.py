@@ -75,19 +75,27 @@ async def retry_writes():
 
 
 async def sync():
-    """Poll open NDRs for pilot keys, page by page. The page number is saved, so a restart resumes."""
+    """Poll open NDRs for pilot keys, last page first. The page number is saved, so a restart resumes."""
     for ten in await rows(tenants.select().where(tenants.c.is_pilot.is_(True))):
         if ten["last_sync"] and ten["last_sync"] > ts() - settings.sync_interval:
             continue
         client, page = await W.client_for(ten["id"]), ten["sync_page"] or 1
+
+        async def load(n):
+            items, _, last = await client.ndr_page(n)
+            for e in items:
+                if e.get("awb"):
+                    await E.save_ndr(ten["id"], e)
+            return last
         try:
-            while page:
-                items, nxt = await client.ndr_page(page)
-                for e in items:
-                    if e.get("awb"):
-                        await E.save_ndr(ten["id"], e)
-                page = nxt if isinstance(nxt, int) else int(nxt) if str(nxt or "").isdigit() else None
-                await run(tenants.update().where(tenants.c.id == ten["id"]).values(sync_page=page or 1, sync_error=None))
+            # Last page first. When a booking closes an NDR, later items move to EARLIER pages, so walking
+            # forwards skips some. Walking backwards can only see an item twice, which is harmless.
+            if page <= 1:
+                page = max(1, await load(1))
+            while page >= 1:
+                await load(page)
+                page -= 1
+                await run(tenants.update().where(tenants.c.id == ten["id"]).values(sync_page=max(1, page), sync_error=None))
             await run(tenants.update().where(tenants.c.id == ten["id"]).values(last_sync=ts()))
         except (Unavailable, Rejected) as e:
             await run(tenants.update().where(tenants.c.id == ten["id"]).values(sync_error=str(e)))

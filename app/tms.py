@@ -1,7 +1,7 @@
 """TMS client: one shared rate limiter per key, retries, pagination, idempotent verified writes.
 
-Only endpoints on the TMS docs page are used. The docs do not publish response schemas, so readers
-here are deliberately tolerant; scripts/probe_tms.py records the real shapes.
+Only endpoints on the TMS docs page are used. Response shapes were checked against the live sandbox on
+25 Dec 2026 with scripts/probe_tms.py; the readers stay tolerant in case fields move.
 """
 import asyncio, logging, random, re, time
 from collections import deque
@@ -11,11 +11,17 @@ from .security import digest
 
 log = logging.getLogger("tms")
 LIVE, BULK = 0, 1
+# The pincode endpoint does not return a city, so a customer who moves would keep the old one.
+# First three digits of the postal code for the ten pilot cities; other areas keep the city on record.
+CITY = {"400": "Mumbai", "110": "Delhi", "560": "Bengaluru", "302": "Jaipur", "411": "Pune", "641": "Coimbatore",
+        "226": "Lucknow", "500": "Hyderabad", "600": "Chennai", "800": "Patna"}
 
 
 class TmsError(Exception):
     def __init__(self, msg, status=None, body=None):
-        super().__init__(msg)
+        err = body.get("error") if isinstance(body, dict) else None
+        self.code = err.get("code") if isinstance(err, dict) else None      # e.g. SUNDAY, NOT_SERVICEABLE
+        super().__init__(f"{msg} {self.code}" if self.code else msg)
         self.status, self.body = status, body
 
 
@@ -30,10 +36,13 @@ class Rejected(TmsError):
 class RateLimiter:
     """Sliding 60s window. Live chat goes first; bulk sync may never use the last `reserve` calls."""
 
+    TRICKLE = 4
+
     def __init__(self, limit=None, reserve=None, window=60.0):
         self.limit = limit or settings.tms_rpm
         self.reserve = settings.tms_live_reserve if reserve is None else reserve
         self.window, self.calls, self.live_waiting, self.blocked_until = window, deque(), 0, 0.0
+        self.last_live, self.bulk_calls = -1e9, deque()
 
     def _wait_time(self, prio):
         now = time.monotonic()
@@ -43,6 +52,12 @@ class RateLimiter:
             return self.blocked_until - now
         if prio == BULK and self.live_waiting:
             return 0.05
+        if prio == BULK and now - self.last_live < self.window / 3:
+            # Someone is chatting right now: sync slows to a trickle but never stops.
+            while self.bulk_calls and self.bulk_calls[0] <= now - self.window:
+                self.bulk_calls.popleft()
+            if len(self.bulk_calls) >= self.TRICKLE:
+                return max(0.01, min(self.last_live + self.window / 3, self.bulk_calls[0] + self.window) - now)
         cap = self.limit if prio == LIVE else max(1, self.limit - self.reserve)
         if len(self.calls) < cap:
             return 0
@@ -55,7 +70,12 @@ class RateLimiter:
             while True:
                 w = self._wait_time(prio)
                 if w == 0:
-                    self.calls.append(time.monotonic())
+                    now = time.monotonic()
+                    self.calls.append(now)
+                    if prio == LIVE:
+                        self.last_live = now
+                    else:
+                        self.bulk_calls.append(now)
                     return
                 if deadline is not None and time.monotonic() + w > deadline:
                     raise Unavailable("rate limit wait would pass the deadline")
@@ -129,8 +149,8 @@ class TmsClient:
         return found[0] if found else None
 
     async def ndr_page(self, page, per_page=50, status="open"):
-        body = await self.get("/v1/ndr", BULK, 180, status=status, page=page, per_page=per_page)
-        return items_of(body), (body.get("next_page") if isinstance(body, dict) else None)
+        body = await self.get("/v1/ndr", BULK, 600, status=status, page=page, per_page=per_page)
+        return items_of(body), body.get("next_page"), -(-int(body.get("total") or 0) // per_page)
 
     async def shipment(self, awb, prio=LIVE, budget=15.0):
         return await self.get(f"/v1/shipments/{awb}", prio, budget)
@@ -143,7 +163,7 @@ class TmsClient:
             body = await self.get(f"/v1/pincodes/{pin}", budget=20)
             data = body.get("data") if isinstance(body.get("data"), dict) else body
             flag = data.get("serviceable", data.get("is_serviceable"))
-            res = {"serviceable": flag if isinstance(flag, bool) else None, "city": data.get("city")}
+            res = {"serviceable": flag if isinstance(flag, bool) else None, "city": data.get("city") or CITY.get(pin[:3])}
         except Rejected as e:
             if e.status in (401, 403):
                 raise
@@ -230,7 +250,7 @@ def shows(body, kind, payload) -> bool:
         if kind == "address" and str(d.get("pincode")) == payload["pincode"] and \
                 str(d.get("line1", "")).strip().lower() == payload["line1"].strip().lower():
             return True
-        if kind == "prepaid" and "prepaid" in (str(d.get("payment_mode", "")).lower(), str(d.get("mode", "")).lower()):
+        if kind == "prepaid" and str(d.get("payment_mode", "")).upper().startswith("PREPAID"):   # really PREPAID_PENDING until paid
             return True
         if kind == "rto" and re.search(r"\brto|return_to_origin", " ".join(
                 str(d.get(k, "")) for k in ("status", "type", "event", "action", "state")).lower().replace("-", "_")):

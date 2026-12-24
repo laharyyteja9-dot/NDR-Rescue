@@ -207,6 +207,26 @@ async def test_timeline_is_append_only(world, chat):
         await db.run(db.events.update().values(type="x"))
 
 
+async def test_sync_misses_nothing_when_items_close_midway(world, monkeypatch):
+    """Found on the live TMS: closing NDRs during a sync shifts later pages."""
+    from app import tms
+    for i in range(230):
+        world.add(f"S{i}")
+    await E.tenant_for("key-a", pilot=True)
+    c, n = tms.pool.get("key-a"), iter(range(230))
+    real = c.ndr_page
+
+    async def paged(*a, **k):
+        out = await real(*a, **k)
+        for _ in range(7):
+            world.ndrs[f"S{next(n)}"]["status"] = "closed"
+        return out
+    monkeypatch.setattr(c, "ndr_page", paged)
+    await worker.sync()
+    have = {s["awb"] for s in await db.rows(db.shipments.select())}
+    assert {a for a, x in world.ndrs.items() if x["status"] == "open"} <= have
+
+
 async def test_sync_and_outreach(world):
     from app.engine import tenant_for
     for i in range(70):

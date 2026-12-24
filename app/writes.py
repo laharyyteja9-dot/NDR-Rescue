@@ -64,7 +64,7 @@ async def attempt(w, budget=None, maybe_done=False):
     except Rejected as e:
         await run(writes.update().where(writes.c.key == key).values(state="rejected", slot_key=None, last_error=str(e)))
         await add_event(w["tenant_id"], w["awb"], "write_rejected", "tms", w["conv_id"], kind=w["kind"], error=str(e))
-        return "rejected", str(e.status)
+        return "rejected", e.code or str(e.status)
     except Unavailable as e:
         n = (await one(select(writes.c.attempts).where(writes.c.key == key)))["attempts"]
         await run(writes.update().where(writes.c.key == key).values(state="queued", last_error=str(e), next_at=ts() + min(1800, 15 * 2 ** min(n, 8))))

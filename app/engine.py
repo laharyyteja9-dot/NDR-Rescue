@@ -617,12 +617,13 @@ class Turn:
     # ------------------------------------------------------------ writing
     async def commit(self):
         c, d = self.c, self.d
-        results, budget = {}, settings.write_deadline / len(d["act"])
+        results, code, budget = {}, None, settings.write_deadline / len(d["act"])
         await self.set(status="processing")
         for k in d["act"]:
             p = self.payload(k)
             state, err = await W.submit(c, k, p, budget)
             results[k] = state
+            code = err if state == "rejected" else code
             if state == "confirmed":
                 c["outcome"] = [*(c["outcome"] or []), {"kind": k, **p}]
                 await self.set(outcome=c["outcome"])
@@ -635,7 +636,11 @@ class Turn:
             d["rejects"] = d.get("rejects", 0) + 1
             d.pop("proposed", None)
             await self.set(status="open")
-            if bad == "reattempt" and d["rejects"] < 2:
+            if bad == "address" and code == "NOT_SERVICEABLE":
+                pin = d.pop("pincode", None)
+                d.update(act=[k for k in d["act"] if k not in ok], ask="address", ask_pin=True)
+                parts += [self.T("unserved_pin", pin=pin), self.T("ask_address", fields=self.T("ask_pincode"))]
+            elif bad == "reattempt" and d["rejects"] < 2:
                 d.update(act=["reattempt"], ask="when")
                 d.pop("date", None), d.pop("slot", None)
                 parts.append(self.T("rejected_retry", days=self.days()))

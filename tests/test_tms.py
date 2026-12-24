@@ -31,6 +31,20 @@ async def test_limiter_never_passes_cap_and_live_goes_first():
         assert stamps[i + 6] - stamps[i] >= 0.58
 
 
+async def test_sync_slows_down_while_someone_is_chatting():
+    lim = RateLimiter(limit=20, reserve=5, window=1.0)
+    await lim.acquire(LIVE)
+    done = []
+
+    async def bulk():
+        await lim.acquire(BULK)
+        done.append(1)
+    ts = [asyncio.create_task(bulk()) for _ in range(12)]
+    await asyncio.sleep(0.15)
+    assert len(done) == lim.TRICKLE
+    await asyncio.gather(*ts)                        # and it finishes once the chat is quiet
+
+
 def test_default_budget_is_under_the_tms_limit():
     assert int(__import__("os").getenv("TMS_MAX_RPM", "27")) < 30
 
@@ -53,7 +67,7 @@ async def test_pagination_reads_every_page(world):
         world.add(f"A{i}")
     got, page = [], 1
     while page:
-        items, page = await client(world).ndr_page(page)
+        items, page, _ = await client(world).ndr_page(page)
         got += items
     assert len({x["awb"] for x in got}) == 120
 
