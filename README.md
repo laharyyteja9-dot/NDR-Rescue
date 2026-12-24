@@ -2,7 +2,7 @@
 
 When a cash-on-delivery parcel fails, this agent chats with the customer in English, Hinglish, Hindi or Tamil, agrees a fix, and writes it to the transport management system (TMS) exactly once.
 
-**Live URL:** _add after deployment_ · Ops console: `/ops` · Judge demo: `/`
+**Live:** https://ndr-rescue-kiyi.onrender.com (judge demo) · [Ops console](https://ndr-rescue-kiyi.onrender.com/ops)
 
 ## Architecture
 ```mermaid
@@ -50,11 +50,12 @@ Results on 25 Dec 2026, rules only, fake TMS:
 | Challenge set, first run | **84/87** | Our honest estimate for unseen messages |
 | Challenge set, now | 87/87 | After fixing those three, so no longer blind |
 
-Results against the **real TMS sandbox**, same day, app running locally:
+Results against the **real TMS sandbox**, same day, app running locally unless noted:
 
 | Check | Result |
 |---|---|
 | `live_check`: English address, Hinglish re-attempt, Hindi prepaid, Tamil return, Hindi opt-out | 5/5, exactly one write each |
+| Same `live_check` against the deployed site | 5/5, exactly one write each; slowest reply 0.6s |
 | 16 bookings in four languages during a full sync, with real 500s | 16/16 booked exactly once; slowest "yes" 0.5s; 2,000 of 2,000 NDRs synced |
 
 ## Test hooks (`EVAL_HOOKS_ENABLED=true`)
