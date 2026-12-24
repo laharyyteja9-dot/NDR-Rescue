@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign in · NDR Rescue</title><link rel="stylesheet" href="/static/app.css">
+<main class="center"><form class="card narrow" method="post" action="/login"><h1>NDR Rescue console</h1><p class="muted small">For the Dellivery NDR desk.</p>
+<label for="u">Username</label><input id="u" name="username" autocomplete="username" required>
+<label for="p">Password</label><input id="p" name="password" type="password" autocomplete="current-password" required>
+<div class="err" id="e" hidden>That username or password is not right.</div>
+<p><button class="primary">Sign in</button></p></form></main>
+<script>document.getElementById('e').hidden=!location.search.includes('error')</script></html>

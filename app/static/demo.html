@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dellivery NDR Rescue</title><link rel="stylesheet" href="/static/app.css">
+<main class="center"><div class="card narrow"><h1>Dellivery NDR Rescue</h1><p class="muted small">Play the customer after a failed delivery. Use a TMS sandbox key. <a href="/login">Ops console</a></p>
+<label for="k">TMS sandbox key</label><input id="k" type="password" autocomplete="off">
+<form id="a"><label for="awb">AWB from your sandbox</label><input id="awb" required><p><button class="primary">Start chat</button></p></form>
+<hr style="border:0;border-top:1px solid var(--line)"><h2 style="margin-top:14px">Or create a new failed delivery</h2>
+<form id="n"><label for="r">Why it failed</label><select id="r"><option value="CUSTOMER_NOT_REACHABLE">Customer not reachable</option><option value="ADDRESS_ISSUE">Address issue</option><option value="FUTURE_DELIVERY_REQUESTED">Asked for later</option><option value="CUSTOMER_REFUSED">Refused</option><option value="COD_NOT_READY">Cash not ready</option></select>
+<label for="l">Language</label><select id="l"><option value="en">English</option><option value="hi">हिंदी</option><option value="ta">தமிழ்</option></select>
+<label for="c">Customer name</label><input id="c" value="Test Customer" required><p><button>Create and start chat</button></p></form><div class="err" id="e" role="alert" hidden></div></div></main>
+<script>
+const $=i=>document.getElementById(i),e=$('e');
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b)}),j=await r.json().catch(()=>({}));if(!r.ok)throw Error(j.error||'Something went wrong. Please try again.');return j}
+async function start(awb){location='/chat/'+(await post('/api/eval/conversations',{awb,tms_api_key:$('k').value.trim()})).conversation_id}
+function on(f,fn){$(f).onsubmit=async v=>{v.preventDefault();e.hidden=true;const b=$(f).querySelector('button');b.disabled=true;try{if(!$('k').value.trim())throw Error('Enter a TMS sandbox key first.');await fn()}catch(x){e.textContent=x.message;e.hidden=false}b.disabled=false}}
+on('a',()=>start($('awb').value.trim()));
+on('n',async()=>{const j=await post('/api/demo/ndr',{tms_api_key:$('k').value.trim(),reason_code:$('r').value,language:$('l').value,customer_name:$('c').value});if(!j.awb)throw Error('The TMS did not return an AWB. Try an existing one.');await start(j.awb)});
+</script></html>
