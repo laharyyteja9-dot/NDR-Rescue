@@ -21,7 +21,7 @@ def test_llm_text_has_no_pii(text):
 async def test_nothing_private_reaches_the_llm_or_logs(world, chat, monkeypatch, caplog):
     prompts = []
 
-    async def spy(user):
+    async def spy(user, model=None):
         prompts.append(user)
         return json.dumps({"intents": ["off_topic"], "day": "none", "slot": "none", "language": "en"}), 10, 5
     for k, v in (("llm_provider", "openai"), ("llm_key", "x"), ("llm_model", "m")):
@@ -74,7 +74,7 @@ async def test_llm_down_or_nonsense_falls_back(world, chat, monkeypatch):
     for k, v in (("llm_provider", "openai"), ("llm_key", "x"), ("llm_model", "m")):
         monkeypatch.setattr(settings, k, v)
     for bad in ("not json", '{"intents":["rto_now"],"day":"none","slot":"none","language":"en"}', None):
-        async def call(_, bad=bad):
+        async def call(_, model=None, bad=bad):
             if bad is None:
                 raise TimeoutError
             return bad, 1, 1
@@ -88,7 +88,7 @@ async def test_llm_cannot_cause_a_write_by_itself(world, chat, monkeypatch):
     for k, v in (("llm_provider", "openai"), ("llm_key", "x"), ("llm_model", "m")):
         monkeypatch.setattr(settings, k, v)
 
-    async def call(_):
+    async def call(_, model=None):
         return json.dumps({"intents": ["return", "affirm"], "day": "none", "slot": "none", "language": "en"}), 1, 1
     monkeypatch.setattr(llm, "_call", call)
     world.add("A1")
@@ -113,3 +113,19 @@ async def test_anthropic_request_leaves_room_for_the_answer(world, chat, monkeyp
     from app import metrics
     assert "return this order" in r[1][0] and seen[0][1]["thinking"] == {"type": "disabled"} and seen[0][0]["anthropic-version"] == "2026-10-21"
     assert (await metrics.compute())["values"]["llm_ok"] == "1 of 1"
+
+
+async def test_next_model_is_used_when_the_first_is_out_of_quota(world, chat, monkeypatch):
+    asked = []
+    for k, v in (("llm_provider", "openai"), ("llm_key", "x"), ("llm_model", "first"), ("llm_fallbacks", "second, third")):
+        monkeypatch.setattr(settings, k, v)
+
+    async def call(_, model=None):
+        asked.append(model)
+        if model == "first":
+            raise TimeoutError
+        return json.dumps({"intents": ["return"], "day": "none", "slot": "none", "language": "en"}), 1, 1
+    monkeypatch.setattr(llm, "_call", call)
+    world.add("A1")
+    _, r = await chat("A1", "please take it off my hands")
+    assert asked == ["first", "second"] and "return this order" in r[1][0]

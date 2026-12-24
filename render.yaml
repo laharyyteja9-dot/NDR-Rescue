@@ -17,5 +17,6 @@ services:
       - {key: PILOT_TMS_KEY, sync: false}
       - {key: LLM_PROVIDER, sync: false}
       - {key: LLM_MODEL, sync: false}
+      - {key: LLM_FALLBACK_MODELS, value: "openai/gpt-oss-20b,qwen/qwen3.8-27b"}
       - {key: LLM_BASE_URL, sync: false}
       - {key: LLM_API_KEY, sync: false}

@@ -126,13 +126,16 @@ class ChatBody(BaseModel):
     client_id: str = Field(min_length=6, max_length=60)
 
 
+QUICK = {"en": ["Yes", "Change it"], "hinglish": ["Haan", "Badalna hai"], "hi": ["हाँ", "बदलना है"], "ta": ["ஆம்", "மாற்ற வேண்டும்"]}
+
+
 @app.get("/api/chat/{cid}")
 async def chat_read(cid: str):
     c = await E.conv_by_id(cid)
     if not c:
         raise HTTPException(404)
     ms = await rows(messages.select().where(messages.c.conv_id == cid).order_by(messages.c.id))
-    return {"brand": c["brand"], "closed": c["status"] == "opted_out", "messages": [{"id": m["id"], "from": m["sender"], "text": m["text"], "at": m["created"]} for m in ms]}
+    return {"brand": c["brand"], "closed": c["status"] == "opted_out", "quick": QUICK.get(c["lang"], []) if c["status"] == "confirming" and not c["takeover"] else [], "messages": [{"id": m["id"], "from": m["sender"], "text": m["text"], "at": m["created"]} for m in ms]}
 
 
 @app.post("/api/chat/{cid}")
@@ -209,6 +212,8 @@ async def ops_list(status: str = "", reason: str = "", lang: str = "", brand: st
         where.append(C.c.needs_ops.is_(True))
     elif status == "takeover":
         where.append(C.c.takeover.is_(True))
+    elif status == "replied":
+        where.append(C.c.customer_replied.is_(True))
     elif status:
         where.append(C.c.status == status)
     for col, v in ((C.c.reason, reason), (C.c.lang, lang), (C.c.brand, brand)):

@@ -102,6 +102,23 @@ async def sync():
             log.warning("NDR sync paused: %s", e)
 
 
+async def register_webhook():
+    """Tell the TMS where to send ndr.created. A bonus on top of polling, so a failure is harmless."""
+    from .db import events, one
+    from .security import digest
+    if not (settings.public_url.startswith("https://") and settings.webhook_secret and settings.pilot_key):
+        return
+    url = f"{settings.public_url}/webhooks/tms/{settings.webhook_secret}"
+    tid, mark = await E.tenant_for(settings.pilot_key, pilot=True), digest("webhook", url)
+    if await one(events.select().where(events.c.tenant_id == tid, events.c.type == "webhook_registered", events.c.awb == mark)):
+        return
+    try:
+        await pool.get(settings.pilot_key)._once("POST", "/v1/webhooks", 1, None, json={"url": url})
+        await add_event(tid, mark, "webhook_registered")
+    except (Unavailable, Rejected) as e:
+        log.warning("Webhook not registered yet: %s", e)
+
+
 async def outreach():
     """Open conversations for new NDRs, newest failures first, to meet the 30 minute goal."""
     has = exists().where(and_(C.c.tenant_id == S.c.tenant_id, C.c.awb == S.c.awb, C.c.ndr_id == S.c.ndr_id))
@@ -123,4 +140,4 @@ async def forever(fn, every):
 
 def launch():
     n = settings.worker_interval
-    return [asyncio.create_task(forever(f, n)) for f in (reminders, escalations, retry_writes, sync, outreach)]
+    return [asyncio.create_task(forever(register_webhook, 600)), *[asyncio.create_task(forever(f, n)) for f in (reminders, escalations, retry_writes, sync, outreach)]]

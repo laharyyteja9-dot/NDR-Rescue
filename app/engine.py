@@ -1,7 +1,7 @@
 """The conversation state machine. Rules and the LLM say what the customer meant; this file decides."""
 import asyncio, hashlib, json, logging, secrets
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from sqlalchemy.exc import IntegrityError
 from . import brands, llm, pii, writes as W
 from .address import has_house_number
@@ -271,6 +271,8 @@ class Turn:
         roman_haan = self.lang in ("hi", "ta") and u.lang == "hinglish" and (d.get("lang_lock") or len(text.split()) == 1)
         if u.lang and u.lang != self.lang and u.lang in self.cfg["languages"] and not roman_haan:
             await self.set(lang=u.lang)
+        if not u.addr.line1 and re.search(r"(?i)(?:pin ?code|\bpin)\s+(?:is\s+|was\s+)?(?:wrong|incorrect|galat)|(?:wrong|galat|incorrect)\s+pin|पिन ?कोड\s+गलत|பின்கோடு\s+(?:தவறு|தப்பு)", text):
+            d["only_pin"] = True                  # they told us exactly what is wrong; do not ask for the rest
         if u.call_first:
             d["call_first"] = True
         if u.no_call:
@@ -415,6 +417,9 @@ class Turn:
         if w.issue:
             d.pop("date", None)
             self.notes.append(self.T({"sunday": "no_sunday"}.get(w.issue, w.issue)))
+            nxt = w.wanted + timedelta(days=1) if w.wanted else None
+            if nxt and open_slots(nxt, self.now):
+                d["date"] = nxt.isoformat()       # offer Monday; it still needs the customer's yes
         if w.date:
             d["date"] = w.date.isoformat()
         if w.night:
@@ -452,6 +457,8 @@ class Turn:
             else:
                 d["street"] = a.line1             # street but no house number yet
                 d.pop("line1", None)
+        if a.line1:
+            d.pop("only_pin", None)
         if a.landmark:
             d["landmark"] = a.landmark
         if a.no_landmark:
@@ -481,7 +488,9 @@ class Turn:
     def missing_address(self):
         d, remark = self.d, (self.ship["remark"] or "").lower()
         flagged = ["pincode"] if "pincode" in remark else ["landmark"] if "landmark" in remark else ["line1"] if "house" in remark else ["line1", "landmark", "pincode"]
-        if d.get("street") or d.get("line1") and not d.get("partial") or self.ship["reason"] != "ADDRESS_ISSUE":
+        if d.get("only_pin"):
+            flagged = ["pincode"]
+        elif d.get("street") or d.get("line1") and not d.get("partial") or self.ship["reason"] != "ADDRESS_ISSUE":
             flagged = ["line1", "landmark", "pincode"]          # a whole new address needs all three
         # A pincode we rejected must be replaced, whatever the courier's remark was.
         if d.get("ask_pin") and "pincode" not in flagged:

@@ -49,6 +49,7 @@ class Settings:
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "none").lower())
     llm_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))
     llm_model: str = field(default_factory=lambda: os.getenv("LLM_MODEL", ""))
+    llm_fallbacks: str = field(default_factory=lambda: os.getenv("LLM_FALLBACK_MODELS", ""))
     llm_base: str = field(default_factory=lambda: os.getenv("LLM_BASE_URL", "").rstrip("/"))
     llm_timeout: float = field(default_factory=lambda: float(os.getenv("LLM_TIMEOUT_S", "6")))
     llm_in_inr: float = field(default_factory=lambda: float(os.getenv("LLM_INR_PER_M_INPUT", "0")))
