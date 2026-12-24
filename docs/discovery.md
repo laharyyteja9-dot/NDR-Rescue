@@ -1,58 +1,47 @@
 # Discovery note: NDR Rescue pilot
 
-Source: client brief, kick-off call, 2,000 NDR events and 300 sample chats. Anything that is our assumption says so.
+Sources: client brief, kick-off call, 2,000 NDR events, 300 sample chats. Our own assumptions are marked.
 
 ## Users
-| Who | What they need |
-|---|---|
-| Customer (often Hinglish, Hindi script or Tamil) | Fix a failed delivery in one short chat, in their own language |
-| NDR desk, 40 people in Gurugram (Fatima) | See every chat, jump in, get only the cases that need a person |
-| Head of Last-Mile (Ritu) | Fewer returns, no broken promises, cost per rescue |
-| Courier | A right address and slot, and never the same parcel twice |
-| Brand, Legal | No money promises; no phone or address in AI logs; STOP obeyed |
+- **Customer:** fix a failed delivery in one short chat, in Hinglish, Hindi, Tamil or English.
+- **NDR desk (Fatima, 40 people):** see every chat, take over, handle only the cases that need a person.
+- **Last-mile head (Ritu):** fewer returns, no broken promises, cost per rescue.
+- **Courier:** right address and slot, never the same parcel twice.
+- **Brands and Legal:** no money promises, no private data in AI logs, STOP obeyed.
 
 ## Today
-A courier attempt fails and the TMS logs an NDR. The desk calls from a spreadsheet and reaches about 35% of customers, usually after the parcel is already marked for return. Each return costs the brand Rs 150-200.
-
-What the 2,000 events show: not reachable 757 (38%), address issue 462 (23%), asked for later 270 (14%), refused 266 (13%), cash not ready 245 (12%). In 613 events (31%) the TMS has no preferred language, so the bot must detect it.
+The desk calls from a spreadsheet and reaches about 35% of customers, usually after the parcel is marked for return. Each return costs the brand Rs 150-200. In the 2,000 events: not reachable 38%, address issue 23%, asked for later 14%, refused 13%, cash not ready 12%. In 31% the TMS has no preferred language, so the bot must detect it.
 
 ## Success
-| Metric | Today | Target | How we measure it |
+| Metric | Today | Target | Measured by |
 |---|---|---|---|
-| RTO rate, pilot brands | 31% | under 24% in 4 weeks | Returned / shipped, from the TMS, against similar brands not in the pilot |
-| Re-attempt success | not given | above 70% | Delivered on our booked slot / re-attempts we booked |
-| Median time to resolve | not given | under 2 hours | First message to confirmed outcome (on the console) |
-| Contacted within 30 min | not given | every NDR | Failed attempt to first message (on the console) |
-| Double bookings | happened last quarter | 0 | Two bookings for one failed attempt |
-| Cost per rescue | not given | under Rs 10 | All running costs / rescued shipments |
+| RTO rate, pilot brands | 31% | under 24% in 4 weeks | Returned / shipped, against similar brands |
+| Re-attempt success | unknown | above 70% | Delivered / re-attempts we booked |
+| Median time to resolve | unknown | under 2 hours | First message to confirmed outcome |
+| Contacted within 30 min | unknown | every NDR | Failed attempt to first message |
+| Double bookings | seen last quarter | 0 | Bookings per failed attempt |
+| Cost per rescue | unknown | under Rs 10 | All running costs / rescues |
 
-The console cannot show RTO rate or re-attempt success. Both need delivery results that the sandbox does not document. "Rescued" on screen means a confirmed fix, not a delivered parcel.
+The first two need delivery results, which the sandbox does not document. On the console, "rescued" means a confirmed fix, not a delivered parcel.
 
-## In scope
-- Chat in English, Hinglish, Hindi and Tamil for all five failure reasons
-- New slot, corrected address, switch to online payment, return, opt-out, each confirmed by the customer first
-- Verified write-back, timeline, console with takeover, metrics, brand rules
-- One reminder, then a voice call if the brand allows it, then the desk
+## Scope
+**In:** chat for all five failure reasons; new slot, address fix, online payment, return and opt-out, each agreed first; verified write-back; timeline; console with takeover; brand rules; one reminder, then an optional call, then the desk.
 
-## Out of scope for the pilot
-- Real WhatsApp Business (needs approval and message templates), courier app changes, collecting payments, refunds, exchanges
-- Changing a booking after it is confirmed: this goes to the desk, because double booking is the client's biggest fear
+**Out:** real WhatsApp (needs approval), courier app changes, collecting payments, refunds, exchanges, and changing a confirmed booking (goes to the desk).
 
 ## Risks
-| Risk | What we do |
-|---|---|
-| TMS loses the answer to a write that worked | Save the write first, read the shipment back, resend only with the same key |
-| 30 calls a minute per key | Shared limiter at 27; live chats go ahead of sync |
-| Bot misreads a customer | Always repeat the plan and wait for a yes |
-| Money promises | Fixed replies, plus a check on every message, including the desk's |
-| Private data in AI logs | Addresses are read locally; prompts and logs are masked |
-| Hindi and Tamil wording | Native review before real customers |
+- **TMS loses the answer to a write that worked:** save first, read back, resend only with the same key.
+- **30 calls a minute per key:** shared limiter at 27, live chats first.
+- **Bot misreads a customer:** repeat the plan and wait for a yes.
+- **Money promises:** fixed replies, and a check on every message, the desk's included.
+- **Private data in AI logs:** read addresses locally, mask prompts and logs.
+- **Hindi and Tamil wording:** native review before real customers.
 
-## Contradictions and open questions for Ritu's team
-1. **RTO is 31% but only 18% of orders fail the first attempt.** Returns cannot exceed failures on the same base. Are pilot brands worse than average, or is 31% a share of NDRs? The target depends on this.
-2. The brief says anyone who says STOP must not be messaged again; the sample data expects one confirmation. We send one, then nothing.
-3. "One reminder, then my team" leaves no room for a voice call. We made calls a per-brand switch. Does Legal accept calls?
-4. After an address fix, does the courier retry automatically, or must we also book a slot? The samples write only the address, so we do that and offer a day.
-5. What hours do morning, afternoon and evening mean? We assume a slot closes for today at 9:00, 12:00 and 16:00.
+## Contradictions and open questions
+1. **RTO is 31%, yet only 18% of orders fail the first attempt.** Returns cannot exceed failures on the same base. Are pilot brands worse, or is 31% a share of NDRs? The target depends on this.
+2. After STOP, the brief says no more messages; the samples expect one confirmation. We send one, then nothing.
+3. "One reminder, then my team" leaves no room for a call. Does Legal accept calls? They are a per-brand switch.
+4. After an address fix, does the courier retry automatically? We write the address and offer a day.
+5. What hours are the slots? We assume today's close at 9:00, 12:00 and 16:00.
 6. Can a confirmed booking be changed safely in the TMS?
-7. What does a desk agent cost per hour? It is needed for a true cost per rescue.
+7. What does desk time cost per hour? A true cost per rescue needs it.
