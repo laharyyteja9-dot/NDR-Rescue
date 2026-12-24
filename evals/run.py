@@ -89,19 +89,38 @@ DESK_MIN = 150 / 60            # ASSUMPTION: a desk agent costs Rs 150 an hour. 
 DESK_TIME = 3                  # ASSUMPTION: minutes per handed-over chat
 
 
+BLIND = """## The honest number: conversations the bot had never seen
+
+The 300 pilot samples repeat a few sentence patterns, so a high score there proves little. We wrote four more sets by hand
+and scored each one **before** fixing anything. "Wrong write" is the dangerous kind of mistake; the rest left the TMS alone.
+
+| Blind set | What is in it | Score before any fix | Wrong writes |
+|---|---|---|---|
+| Challenge | Typos, mixed intents, traps | 84/87 (97%), rules only | not counted then |
+| Blind 1 | Everyday wording | 68/87 (78%), rules only | not counted then |
+| Blind 2 | Everyday wording, after fixing Blind 1 | 52/64 (81%), rules only | 5 |
+| Blind 3 | Deliberately indirect ("take it off my hands") | 20/40 (50%), rules only | 4 |
+| **Blind 3** | **Same set, live app + AI + real TMS** | **34/40 (85%)** | **2** |
+
+What this taught us: rules are safe and fast but miss indirect wording, and the AI closes most of that gap. Every miss was then
+fixed and kept as a regression test, so all sets now pass and are no longer blind. Expect new wordings to land nearer 80-85% than 100%.
+One set was small and we wrote them all ourselves, so treat these as estimates.
+"""
+
+
 def cost_table(n, rescued, sent, calls, inr, handoffs):
     """Full running cost, not only the LLM. Rescue rate is the big unknown, so show several."""
     share = calls / n if calls else 0.15        # rules read about 85% of new wordings on their own
     per = {"WhatsApp messages": sent / n * WHATSAPP, "LLM": share * LLM_CALL, "Desk time on handovers": handoffs / n * DESK_TIME * DESK_MIN}
     total = sum(per.values())
-    out = ["| Cost per contacted customer | Rs |", "|---|---|", *[f"| {k} | {v:.2f} |" for k, v in per.items()], f"| **Total** | **{total:.2f}** |", "",
+    out = ["| Cost per contacted customer | Rs |", "|---|---|", *[f"| {k} | {v:.3f} |" for k, v in per.items()], f"| **Total** | **{total:.2f}** |", "",
            "| If this share is rescued | Cost per rescued shipment |", "|---|---|"]
     return out + [f"| {r:.0%} | Rs {total / r:.2f} |" for r in (0.6, 0.35, 0.2, 0.1)]
 
 
 def report(a, data, tab, fails, unsafe, lines, u):
     ok, n = tab[("all", "")]
-    md = ["# Evaluation report", "", f"Made by `python -m evals.run` with {'the LLM on' if a.llm else 'rules only'}. The clock is frozen on Monday 14 December 2026.", "",
+    md = ["# Evaluation report", "", *BLIND.strip().splitlines(), "", "## Pilot samples", "", f"Made by `python -m evals.run` with {'the LLM on' if a.llm else 'rules only'}. The clock is frozen on Monday 14 December 2026.", "",
           f"**{ok} of {n} conversations correct ({ok / n:.1%}). Wrong writes to the TMS: {unsafe}.**", ""]
     for key, title in (("language", "By language"), ("reason", "By failure reason"), ("outcome", "By expected outcome")):
         md += [f"## {title}", "", "| | Correct | Accuracy |", "|---|---|---|", *[f"| {v} | {x}/{y} | {x / y:.1%} |" for (k, v), (x, y) in sorted(tab.items()) if k == key], ""]

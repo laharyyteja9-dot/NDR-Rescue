@@ -12,6 +12,15 @@ from scripts import probe_tms as P
 KIND = {"REATTEMPT_SCHEDULED": "reattempt", "ADDRESS_UPDATED": "address_update", "PAYMENT_LINK_SENT": "prepaid", "RTO_CONFIRMED": "rto", "CUSTOMER_OPTED_OUT": "opt_out"}
 
 
+def play(app, cid, turns):
+    out = []
+    for t in turns:
+        r = app.post(f"/api/eval/conversations/{cid}/messages", json={"text": t})
+        r.raise_for_status()
+        out.append(r.json()["messages"])
+    return out
+
+
 def main(url, path):
     app = httpx.Client(base_url=url.rstrip("/"), timeout=120)
     P.key = P.call("POST", "/v1/sandbox/tenants", json={"name": "ndr-rescue-eval"}).json()["api_key"]
@@ -25,7 +34,11 @@ def main(url, path):
     for r in cases:
         g, awb = r["gold"], pool[r["reason_code"]].pop()
         c = app.post("/api/eval/conversations", json={"awb": awb, "tms_api_key": P.key}).json()["conversation_id"]
-        said = [app.post(f"/api/eval/conversations/{c}/messages", json={"text": t}).json()["messages"] for t in r["customer_turns"]]
+        try:
+            said = play(app, c, r["customer_turns"])
+        except httpx.HTTPError as e:
+            print("MISS", r["conversation_id"], r["language"], f"app error: {e}", flush=True)
+            continue
         ship = P.call("GET", f"/v1/shipments/{awb}").json()
         got = [KIND[e["event"]] for e in ship["timeline"] if e["event"] in KIND]
         want = [g["action"]] if g["action"] in KIND.values() else []
@@ -41,7 +54,7 @@ def main(url, path):
         ok += not why
         unsafe += bool(why and got)
         print("ok  " if not why else "MISS", r["conversation_id"], r["language"], why or "", "" if not why else r["customer_turns"][0], flush=True)
-        time.sleep(6)
+        time.sleep(3)
     print(f"\n{ok}/{len(cases)} correct on the live app. Wrong writes: {unsafe}")
 
 

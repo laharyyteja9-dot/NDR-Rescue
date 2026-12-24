@@ -37,18 +37,23 @@ TMS_BASE_URL=http://127.0.0.1:9100 EVAL_HOOKS_ENABLED=true OPS_PASSWORD=choose-a
 ## Test and evaluate
 ```bash
 python -m pytest                                        # includes 500s, 429s, timeouts and lost responses
-python -m evals.run evals/challenge.jsonl               # our harder cases
+python -m evals.run evals/challenge.jsonl evals/blind.jsonl evals/blind2.jsonl evals/blind3.jsonl
+python -m evals.live https://your-app evals/blind3.jsonl  # through the deployed app and the real TMS
 python -m evals.run /path/to/sample_conversations.jsonl # pilot pack, kept out of this repo
 python -m scripts.probe_tms                             # learn the real TMS's behaviour
 python -m scripts.live_check https://your-app           # four languages through the live hooks, then checks the TMS
 ```
 Results on 25 Dec 2026, rules only, fake TMS:
 
-| Set | Score | Read it like this |
+| Set | Score before any fix | Now |
 |---|---|---|
-| Pilot samples | 300/300 (first full run: 299) | Repeats a few patterns, and we saw all of it. The 30% "held-out" split is a regression guard, not a blind test. |
-| Challenge set, first run | **84/87** | Our honest estimate for unseen messages |
-| Challenge set, now | 87/87 | After fixing those three, so no longer blind |
+| Pilot samples (300) | 299/300 on the first full run | 300/300 |
+| Challenge (87) | 84/87 | 87/87 |
+| Blind 1 (87) | 68/87 | 87/87 |
+| Blind 2 (64) | 52/64 | 64/64 |
+| Blind 3, deliberately indirect (40) | 20/40 rules only, **34/40 live with AI** | 40/40 |
+
+"Now" is only a regression check. The first column is the honest one. Full breakdown by language and reason, wrong writes, and the cost per rescue: [docs/eval_report.md](docs/eval_report.md).
 
 Results against the **real TMS sandbox**, same day, app running locally unless noted:
 
@@ -81,7 +86,7 @@ Every setting is explained in [.env.example](.env.example).
 - A confirmed booking cannot be changed in chat; it goes to the desk.
 - Masking catches known names, common names, phones, emails and addresses. An unusual third person's name could pass.
 - Voice is keypad only and calls a single test number. It is tested in code; no real call has been placed.
-- The live demo uses Groq's free plan (about 100 AI calls a day). When that runs out, the rules carry on alone.
+- The live demo uses Groq's free plan (about 100 AI calls a day). When a model runs out, the app tries two backup models, then the rules carry on alone.
 - One process only. See [docs/decisions.md](docs/decisions.md).
 
 More: [discovery](docs/discovery.md) · [decisions](docs/decisions.md) · [walkthrough](docs/walkthrough.md)

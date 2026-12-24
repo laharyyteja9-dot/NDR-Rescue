@@ -113,3 +113,33 @@ async def test_voice_rejects_unsigned_and_respects_stop(web, monkeypatch):
     assert (await web.post("/voice/v_1/menu", data={"Digits": "1"})).status_code == 403
     await E.handle(cid, "STOP")
     assert await voice.place_call(await E.conv_by_id(cid)) == "off"
+
+
+async def test_unexpected_errors_are_json_and_private(world, monkeypatch):
+    import httpx
+    from app.main import app
+
+    async def boom(*a, **k):
+        raise RuntimeError("Kavya 9876500021")
+    monkeypatch.setattr(E, "handle", boom)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app, raise_app_exceptions=False), base_url="http://test") as c:
+        r = await c.post("/api/eval/conversations/x/messages", json={"text": "hi"})
+    assert r.status_code == 500 and "error" in r.json() and "9876500021" not in r.text
+
+
+async def test_webhook_is_registered_once_and_only_hints(web, monkeypatch):
+    from app import worker
+    for k, v in (("public_url", "https://x.example"), ("webhook_secret", "s3cret"), ("pilot_key", "key-a")):
+        monkeypatch.setattr(settings, k, v)
+    sent = []
+    from app.tms import pool
+
+    async def once(method, path, *a, **k):
+        sent.append((path, k["json"]))
+        return {}
+    client = pool.get("key-a")
+    monkeypatch.setattr(client, "_once", once)
+    await worker.register_webhook()
+    await worker.register_webhook()
+    assert sent == [("/v1/webhooks", {"url": "https://x.example/webhooks/tms/s3cret"})]
+    monkeypatch.undo()

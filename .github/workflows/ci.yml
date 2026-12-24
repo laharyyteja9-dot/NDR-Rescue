@@ -18,5 +18,5 @@ jobs:
       - run: python -m pytest -q
       - run: python -m pytest -q
         env: {DATABASE_URL: "postgresql://postgres:ci@localhost:5432/ndr"}
-      - run: python -m evals.run evals/challenge.jsonl
+      - run: python -m evals.run evals/challenge.jsonl evals/blind.jsonl evals/blind2.jsonl evals/blind3.jsonl
       - run: docker build -t ndr-rescue .

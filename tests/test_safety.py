@@ -127,5 +127,5 @@ async def test_next_model_is_used_when_the_first_is_out_of_quota(world, chat, mo
         return json.dumps({"intents": ["return"], "day": "none", "slot": "none", "language": "en"}), 1, 1
     monkeypatch.setattr(llm, "_call", call)
     world.add("A1")
-    _, r = await chat("A1", "please take it off my hands")
+    _, r = await chat("A1", "this parcel bores me nowadays honestly")
     assert asked == ["first", "second"] and "return this order" in r[1][0]

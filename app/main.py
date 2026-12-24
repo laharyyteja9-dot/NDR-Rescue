@@ -61,6 +61,12 @@ async def _missing(_, e):
 from fastapi.exceptions import RequestValidationError
 
 
+@app.exception_handler(Exception)
+async def _unexpected(_, e):
+    log.error("unexpected %s", type(e).__name__)
+    return JSONResponse({"error": "Something went wrong on our side. Please try again."}, 500)
+
+
 @app.exception_handler(RequestValidationError)
 async def _invalid(_, e):
     # The default handler echoes the request body, which could contain a TMS key.

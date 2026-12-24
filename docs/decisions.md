@@ -40,4 +40,8 @@ We use the TMS endpoint `GET /v1/pincodes/{pincode}`, so no separate dataset is 
 The deployed app uses `openai/gpt-oss-120b` on Groq's free plan, through the OpenAI-compatible adapter. We did not use Gemini's free tier because Google may use free-tier content to improve its products, and Legal is strict about customer data. Prompts are masked either way. Anthropic is also supported by changing settings only.
 
 ## Cost per rescue
-`(LLM + message fees + calls + desk time) / rescued shipments`. The app measures only the LLM part. With rules alone that part is Rs 0. Set your provider's prices in `LLM_INR_PER_M_INPUT` and `_OUTPUT`, then run the evals with `--llm`. WhatsApp fees and desk time will be the larger costs in a real rollout.
+Ritu asked for a figure and set Rs 10 as the line. We estimate about **Rs 0.90 per contacted customer**, so the cost per rescue depends on how many are rescued: about Rs 2.60 at 35%, Rs 4.50 at 20%, Rs 9 at 10%. The table and its assumptions are in [eval_report.md](eval_report.md), and the prices sit at the top of `evals/run.py`.
+Not included: hosting, any WhatsApp provider's platform fee, voice calls, and building the system.
+
+## Offering Monday when a customer asks for Sunday
+We say there is no Sunday delivery and offer Monday in the same message. It saves a turn, and nothing is booked until the customer says yes.

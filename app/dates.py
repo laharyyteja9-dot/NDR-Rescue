@@ -69,9 +69,9 @@ FIX = re.compile(r"\b(?:no wait|wait|actually|instead|rather|sorry|i mean|balki|
 
 LIMIT = re.compile(r"(?:\btill|\buntil|\bupto|\bup to)\s+(?:the\s+)?(\S)")
 SLOT_RX = {
-    "morning": rx("morning", "mrng", "mrning", "subah", "suba", "subha", "subeh", "savere", "first half", "early", "सुबह", "सवेरे", "forenoon", "before noon", tamil=("காலை", "kaalai", "kalai")),
+    "morning": rx("morning", "mrng", "mrning", "subah", "suba", "subha", "subeh", "savere", "breakfast(?: time)?", "nashte", "नाश्ते", "first half", "early", "सुबह", "सवेरे", "forenoon", "before noon", tamil=("காலை", "kaalai", "kalai")),
     "afternoon": rx("after ?noon", "(?:post|after) lunch", "second half", "lunch ke baad", "लंच के बाद", "noon", "dopa?ha?r", "dopeher", "dupahar", "dophar", "dopehar", "lunch time", "दोपहर", "दुपहर", tamil=("மதியம்", "மதிய", "பிற்பகல்", "மத்தியானம்", "madhiyam", "mathiyam")),
-    "evening": rx("evening", "evng", "eve", "sha+m", "sh?aam", "शाम", "after office", "after work", "office ke baad", "ऑफिस के बाद", tamil=("மாலை", "சாயந்திரம்", "சாயங்காலம்", "maalai", "malai", "saayangalam", "sayangalam")),
+    "evening": rx("late after ?noon(?:-?ish)?", "evening", "evng", "eve", "sha+m", "sh?aam", "शाम", "after office", "after work", "office ke baad", "ऑफिस के बाद", tamil=("மாலை", "சாயந்திரம்", "சாயங்காலம்", "maalai", "malai", "saayangalam", "sayangalam")),
 }
 NIGHT = rx("night", "tonight", "raat", "रात", "midnight", tamil=("இரவு", "ராத்திரி", "iravu", "raathiri"))
 ANYSLOT = rx("any ?time", "kabhi bhi", "kisi bhi time", "whole day", "all day", "din bhar", "pura din", "कभी भी", "पूरे दिन", "any slot", "anytime",
@@ -115,7 +115,7 @@ def _negated(t, a, b):
     m = re.match(rf"\s*(?:ko|को|ke liye|के लिए|is|will|ku|க்கு)?\s*{NEG}(?!{CH})\s*(\S*)", after)
     # "kal nahi" drops kal, but "kal nahi tha" is handled as past tense elsewhere
     return bool(m) and not re.match(r"(?:tha|thi|the|था|थी|थे)$", m.group(1) or "") or \
-        bool(re.match(r"\s*(?:is\s+|will\s+)?(?:not possible|not available|won'?t work|doesn'?t work)", after))
+        bool(re.match(r"\s*(?:is\s+|are\s+|will\s+)?(?:im ?possible|difficult|no good|not possible|not available|won'?t work|doesn'?t work)", after))
 
 
 def parse_when(t: str, now: datetime) -> When:
@@ -219,7 +219,7 @@ def parse_when(t: str, now: datetime) -> When:
             w.issue = found[-1][2]
 
     slots = []
-    for s, pat in SLOT_RX.items():
+    for s, pat in sorted(SLOT_RX.items(), key=lambda kv: kv[0] != "evening"):
         for m in pat.finditer(rest):
             if _negated(t, *m.span()):
                 w.doubt = True
@@ -232,7 +232,9 @@ def parse_when(t: str, now: datetime) -> When:
     if slots:
         slots.sort()
         w.doubt = w.doubt or len({s[1] for s in slots}) > 1
-        w.slot = slots[-1][1] if FIX.search(t) else slots[0][1]
+        near = [s for s in slots if any(0 < s[0] - f[0] <= 24 and not re.search(r"[.!?।,]", t[f[0]:s[0]]) for f in found)]
+        # "I sleep in the afternoon, kal shaam is fine": the time next to the day is the one they want
+        w.slot = near[0][1] if near and not FIX.search(t) else slots[-1][1] if FIX.search(t) else slots[0][1]
     else:
         for m in HOUR.finditer(rest):
             h = int(m.group(1) or m.group(4))

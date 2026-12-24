@@ -13,14 +13,14 @@ NO_LANDMARK = re.compile(r"no\s+landmark|landmark\s+(?:nahi+n?|not|nothing|koi n
 CUE = re.compile(
     rf"(?<!{CH})(?:flat|house|plot|door|h\.?\s?no|d\.?\s?no|shop|office|unit|room|block|tower|wing|building|bldg|apartments?|apts?|society|soc|nagar|"
     r"colony|sector|road|rd|street|st|lane|gali|galli|cross|main|layout|floor|flr|marg|chowk|mohalla|phase|village|enclave|vihar|extension|extn|"
-    r"park|puram|salai|theru|residency|heights|villa|bazaar|bazar|circle|makaan|makan|मकान|फ्लैट|प्लॉट|गली|सेक्टर|नगर|कॉलोनी|रोड|मार्ग|"
+    r"park|puram|salai|theru|residency|heights|villa|ghar no|ghar number|घर नंबर|bazaar|bazar|circle|makaan|makan|मकान|फ्लैट|प्लॉट|गली|सेक्टर|नगर|कॉलोनी|रोड|मार्ग|"
     rf"मंजिल|मोहल्ला|चौक|அடுக்குமாடி|வீடு|வீட்டு|தெரு|நகர்|சாலை|காலனி|பிளாட்|கதவு|மாடி)(?!{CH})|(?:வீட்டு|தெரு|நகர்|சாலை)", I)
 HOUSE = re.compile(rf"^(?:(?:flat|house|plot|door|h\.?\s?no|d\.?\s?no|no\.?|shop|office|unit|room|எண்|नंबर|makaan|makan|ghar|मकान|फ्लैट|प्लॉट|घर|வீட்டு|வீடு|கதவு|பிளாட்)\.?\s*(?:ka\s+|का\s+)?(?:number|no|num|नंबर|संख्या|எண்)?\.?\s*(?:is|hai|:|-|#)?\s*)?#?[A-Za-z]{{0,2}}\s?-?\s?\d{{1,5}}(?:\s?[-/]?\s?[A-Za-z0-9]{{1,3}})?$", I)
 LM_PRE = re.compile(rf"(?:^|[,.;\s])(?:and\s+)?(landmark|nearby|near to|near|next to|beside|opposite to|opposite|opp\.?|behind|in front of|लैंडमार्क|லேண்ட்மார்க்|அடையாளம்)(?!{CH})\s*(?:is|hai|है|:|-)?\s*([^,.;।\n]+)", I)
 LM_POST = re.compile(rf"([^,.;।\n]+?)\s*(ke paas|ke pass|ke pas|ke saamne|ke samne|ke bagal|ke peeche|ke piche|k paas|के पास|के सामने|के पीछे|के बगल में|அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்)(?!{CH})", I)
 LEAD = re.compile(
     r"^(?:(?:hi|hello|haan|han|ji|yes|ok|sorry|no|the|my|mera|meri|please|pls|correct|full|new|naya|sahi|ab|now|one is|right|complete|updated|delivery|actual|"
-    r"address|addr|pata|deliver(?:y)?|send|update|change|note|it's|its|it is|it|is|hai|this|to|at|galat|wrong|incorrect|missing|tha|house no(?!\.?\s*#?\w?-?\d)|house number(?!\s*#?\w?-?\d)|ghar ka number(?!\s*\d)|"
+    r"address|addr|pata|deliver(?:y)?|send|update|change|note|we are at|we're at|i live (?:at|in)|i stay (?:at|in)|we (?:live|stay) (?:at|in)|bhaiya|bhai|sir|madam|it's|its|it is|it|is|hai|this|to|at|galat|wrong|incorrect|missing|tha|house no(?!\.?\s*#?\w?-?\d)|house number(?!\s*#?\w?-?\d)|ghar ka number(?!\s*\d)|"
     r"pura|poora|and|aur|use|ka|yeh|ye|मेरा|पता|है|सही|नया|पूरा|गलत|यह|हां|हाँ|முகவரி|சரியான|என்|புதிய|முழு|தவறு|landmark)\b[\s:,\-]*"
     r"|(?:मेरा|पता|है|सही|नया|पूरा|गलत|यह|हां|हाँ|முகவரி|சரியான|என்|புதிய|முழு|தவறு)[\s:,\-]+)+", I)
 TRAIL = re.compile(r"(?:(?:^|[\s,.;:\-]+)(?:hai|h|है|please|pls|plz|thanks|thank you|ok|only|par|pe|mein|me|में|पर|ஆகும்|தான்|bhej do|bhejo|aana|deliver|and|aur|और|with|के|ke))+[\s,.;]*$", I)

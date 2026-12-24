@@ -38,7 +38,9 @@ Start with two brands and keep similar brands outside the pilot for comparison.
 
 **Where is the AI?** It labels messages the rules cannot read. It cannot write replies or touch the TMS. That is deliberate: a wrong label costs one extra question, not a wrong booking.
 
-**100% on your samples. Really?** The samples repeat a few sentence patterns, so 300/300 proves little, and we saw them all while building. Our own harder set scored 84/87 the first time. That is the more honest number. The set is now in the tests, so its current 100% is only a regression check.
+**100% on your samples. Really?** The samples repeat a few patterns, so that proves little. We wrote four new sets and scored each before fixing anything. On the hardest one, rules alone got 20 of 40; the live app with AI got 34 of 40. That is the honest number. We also count wrong writes separately, because writing the wrong thing is worse than asking again.
+
+**What was the worst bug you found?** "Not in the morning, tomorrow evening" was booked for the morning. The customer still had to say yes to the wrong time, but people skim. Now a rejected time is never chosen, and when a message contains a "not", the AI gives a second opinion.
 
 **What did the real TMS teach you that your tests did not?** Bookings made during a sync move later pages up, so we were missing shipments: 16 of 2,000. We now read the last page first. We found it only by running a full sync and live chats together.
 
@@ -46,7 +48,7 @@ Start with two brands and keep similar brands outside the pilot for comparison.
 
 **Does private data reach the LLM?** Addresses are read locally and removed. Known names, phones, emails and long numbers are masked. Limit: an unusual third person's name in free text could slip through.
 
-**What does it cost?** Zero LLM cost with rules only. A true figure needs message fees and desk time. We would rather show finance the formula than a made-up number.
+**What does a rescue cost?** About Rs 0.90 per contacted customer: messages about Rs 0.37 at Meta's India rate, desk time about Rs 0.53, AI under one paisa. If 35% are rescued, that is about Rs 2.60 each, under Ritu's Rs 10. It crosses Rs 10 only if fewer than about 9% are rescued. The desk rate (Rs 150 an hour, 3 minutes a case) is our assumption, so we would check it with her first.
 
 **What breaks at 2,000 brands?** One process and one key's 30 calls a minute. Next step: shared limiter and locks, one key per brand, and a higher limit from the TMS team.
 
