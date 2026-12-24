@@ -26,6 +26,7 @@ NEG = r"(?:nahi+n?|nai|nahin|mat|नहीं|मत|not|वेंडा|வே�
 OFFSETS = [
     (rx("the day after tomorrow", "day after tomorrow", "day after tmrw", "day after tmr", "overmorrow", "dayafter tomorrow",
         "parso+n?", "parsu", "परसों", "परसो", tamil=("நாளை மறுநாள்", "நாளை மறுதினம்", "நாளைக்கு அடுத்த நாள்", "நாளன்னைக்கு", "நாளன்று", "நாளைக்கு மறுநாள்", "நாளை மறு நாள்", "மறுநாள்", "naalai marunaal", "nalai marunal", "nalaiku marunal", "naalanaiku")), 2),
+    (rx("day after(?= (?:between|in the|at|around|morning|afternoon|evening|please|pls|works|is))"), 2),
     (rx("narso+n?", "tarso+n?", "नरसों", "तरसों"), 3),
     (rx("tomorrow", "tomorow", "tommorow", "tommorrow", "tmrw", "tmr", "tmw", "2moro", "2morrow", "kal", "कल",
         tamil=("நாளை", "நாளைக்கு", "naalai", "nalaiku", "naalaiku", "nalai")), 1),
@@ -34,11 +35,11 @@ OFFSETS = [
 YESTERDAY = rx("yesterday", "day before", tamil=("நேற்று", "நேத்து"))
 WEEKDAYS = [
     rx("monday", "mon", "somwar", "somvar", "सोमवार", tamil=("திங்கள்", "திங்கட்", "thingal")),
-    rx("tuesday", "tues", "tue", "mangalwar", "mangalvar", "मंगलवार", tamil=("செவ்வாய்", "sevvai")),
-    rx("wednesday", "wed", "budhwar", "budhvar", "बुधवार", tamil=("புதன்", "budhan")),
-    rx("thursday", "thurs", "thu", "guruwar", "guruvar", "brihaspativar", "गुरुवार", "बृहस्पतिवार", tamil=("வியாழ", "viyazhan")),
+    rx("tuesday", "tues", "tue", "mangalwar", "mangalvar", "mangal(?= ko)", "मंगलवार", tamil=("செவ்வாய்", "sevvai")),
+    rx("wednesday", "wed", "budhwar", "budhvar", "budh(?= (?:ko|ke din|shaam|subah|dopahar))", "बुधवार", tamil=("புதன்", "budhan")),
+    rx("thursday", "thurs", "thu", "guruwar", "guruvar", "guru(?= ko)", "brihaspativar", "गुरुवार", "बृहस्पतिवार", tamil=("வியாழ", "viyazhan")),
     rx("friday", "fri", "shukrawar", "shukravar", "शुक्रवार", tamil=("வெள்ளி", "velli")),
-    rx("saturday", "sat", "shaniwar", "shanivar", "शनिवार", tamil=("சனி", "sani kizhamai")),
+    rx("saturday", "sat", "shaniwar", "shanivar", "shani(?= ko)", "शनिवार", tamil=("சனி", "sani kizhamai")),
     rx("sunday", "raviwar", "ravivar", "itwar", "itvaar", "रविवार", "इतवार", tamil=("ஞாயிறு", "ஞாயிற்று", "nyayiru")),
 ]
 MONTHS = [("jan", "january", "जनवरी", "ஜனவரி"), ("feb", "february", "फरवरी", "பிப்ரவரி"), ("mar", "march", "मार्च", "மார்ச்"),
@@ -54,7 +55,7 @@ SLASH = re.compile(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})(?:[/.-](\d{2,4}))?(?!\d)")
 NTH = re.compile(r"(?<!\d)(\d{1,2})(?:st|nd|rd|th|\s*(?:tarikh|tareekh|taarikh|tarik|तारीख|ஆம் தேதி|தேதி|ம் தேதி))")
 NUMW = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "ek": 1, "do": 2, "teen": 3, "char": 4, "एक": 1, "दो": 2, "तीन": 3, "चार": 4,
         "ஒரு": 1, "இரண்டு": 2, "ரெண்டு": 2, "மூன்று": 3, "நான்கு": 4}
-IN_DAYS = re.compile(rf"(?:in|after)\s+(\d+|{'|'.join(NUMW)})\s+days?|(\d+|{'|'.join(NUMW)})\s*(?:days?|din|दिन|நாள்|நாட்கள்|நாட்களில்)\s*(?:later|baad|ke baad|mein|me|बाद|के बाद|में|கழித்து|பிறகு|களில்)")
+IN_DAYS = re.compile(rf"(?:in|after|for)\s+(\d+|{'|'.join(NUMW)})\s+days?|(\d+|{'|'.join(NUMW)})\s*(?:days?|din|दिन|நாள்|நாட்கள்|நாட்களில்)\s*(?:later|baad|ke baad|mein|me|बाद|के बाद|में|கழித்து|பிறகு|களில்)")
 FAR = rx("next week", "next month", "agle? hafte", "agle? week", "agle? mahine", "next to next", "अगले हफ्ते", "अगले सप्ताह", "अगले महीने", "after a week", "after one week",
          "ek hafte baad", "one week", tamil=("அடுத்த வாரம்", "அடுத்த மாதம்", "ஒரு வாரம்", "adutha vaaram", "adutha varam"))
 VAGUE = rx("later", "some other day", "another day", "baad me+i?n?", "kisi aur din", "phir kabhi", "बाद में", "किसी और दिन", "फिर कभी", "sometime", "few days", "kuch din", "कुछ दिन",
@@ -66,9 +67,10 @@ PAST = rx("tha", "thi", "the", "gaya", "gayi", "aaya", "aaye", "था", "थी
 FUTURE = rx("bhej\\w*", "aa", "aana", "aao", "aaiye", "aa ?jao", "karo", "kar", "dena", "do", "de", "chahiye", "भेज\\S*", "आ", "आना", "आइए", "करो", "दीजिए", "दो", "subah", "dopahar", "shaam", "sham", "सुबह", "दोपहर", "शाम")
 FIX = re.compile(r"\b(?:no wait|wait|actually|instead|rather|sorry|i mean|balki|nahi nahi|make it)\b|बल्कि|माफ|மாற்றி|மன்னிக்கவும்")
 
+LIMIT = re.compile(r"(?:\btill|\buntil|\bupto|\bup to)\s+(?:the\s+)?(\S)")
 SLOT_RX = {
-    "morning": rx("morning", "mrng", "mrning", "subah", "suba", "subha", "subeh", "savere", "सुबह", "सवेरे", "forenoon", "before noon", tamil=("காலை", "kaalai", "kalai")),
-    "afternoon": rx("after ?noon", "noon", "dopa?ha?r", "dopeher", "dupahar", "dophar", "dopehar", "lunch time", "दोपहर", "दुपहर", tamil=("மதியம்", "மதிய", "பிற்பகல்", "மத்தியானம்", "madhiyam", "mathiyam")),
+    "morning": rx("morning", "mrng", "mrning", "subah", "suba", "subha", "subeh", "savere", "first half", "early", "सुबह", "सवेरे", "forenoon", "before noon", tamil=("காலை", "kaalai", "kalai")),
+    "afternoon": rx("after ?noon", "(?:post|after) lunch", "second half", "lunch ke baad", "लंच के बाद", "noon", "dopa?ha?r", "dopeher", "dupahar", "dophar", "dopehar", "lunch time", "दोपहर", "दुपहर", tamil=("மதியம்", "மதிய", "பிற்பகல்", "மத்தியானம்", "madhiyam", "mathiyam")),
     "evening": rx("evening", "evng", "eve", "sha+m", "sh?aam", "शाम", "after office", "after work", "office ke baad", "ऑफिस के बाद", tamil=("மாலை", "சாயந்திரம்", "சாயங்காலம்", "maalai", "malai", "saayangalam", "sayangalam")),
 }
 NIGHT = rx("night", "tonight", "raat", "रात", "midnight", tamil=("இரவு", "ராத்திரி", "iravu", "raathiri"))
@@ -84,6 +86,8 @@ class When:
     slot: str | None = None
     night: bool = False
     any_slot: bool = False
+    doubt: bool = False           # a "not" or two different times: worth a second opinion
+    wanted: date | None = None    # the Sunday they asked for, so we can offer the next day
     negated: bool = False         # "not tomorrow"
     rest: str = ""                # text with date words removed
 
@@ -100,8 +104,12 @@ def _offset_hits(t):
 
 
 def _negated(t, a, b):
+    b += len(re.match(rf"{CH}*", t[b:]).group())            # Tamil suffixes: காலை+யில்
+    word = t[a:b]
+    if t[b:].startswith(" " + word):                        # "subah subah mat aana"
+        b += len(word) + 1
     before, after = t[max(0, a - 28):a], t[b:b + 26]
-    if re.search(r"(?:\bnot|\bno|cannot|can't)\s+(?:possible\s+|available\s+|free\s+|(?:at )?home\s+|here\s+|working\s+)?(?:on\s+|for\s+)?$", before) or \
+    if re.search(r"(?:\bnot|\bno|cannot|can't)\s+(?:possible\s+|available\s+|free\s+|(?:at )?home\s+|here\s+|working\s+)?(?:(?:on|for|in|during|at)\s+)?(?:the\s+)?$", before) or \
             re.search(r"\b(?:don'?t|do not|cannot|can't|not)\s+(?:want|need|come|deliver|send|bring|be)\b[^,.;]{0,24}$", t[max(0, a - 48):a]):
         return True
     m = re.match(rf"\s*(?:ko|को|ke liye|के लिए|is|will|ku|க்கு)?\s*{NEG}(?!{CH})\s*(\S*)", after)
@@ -122,7 +130,7 @@ def parse_when(t: str, now: datetime) -> When:
             d += timedelta(days=1)
             d += timedelta(days=d.weekday() == 6)
         if _negated(t, a, b):
-            w.negated = True
+            w.negated = w.doubt = True
         else:
             found.append((a, d, issue))
 
@@ -189,6 +197,9 @@ def parse_when(t: str, now: datetime) -> When:
     if found:
         found.sort(key=lambda x: x[0])
         dated = [f for f in found if f[1]]
+        if len({f[1] for f in dated}) > 1:       # "away till Wednesday, Thursday is good": Wednesday is a limit, not the day
+            limits = {m.start(1) for m in LIMIT.finditer(t)}
+            dated = [f for f in dated if f[0] not in limits and not re.match(rf"{CH}*\s*(?:tak|तक|வரை)(?!{CH})", t[f[0]:].split(" ", 1)[-1] if " " in t[f[0]:] else "")] or dated
         if dated:
             good = [f for f in dated if open_slots(f[1], now)]
             if FIX.search(t) or len(dated) == 1:
@@ -199,7 +210,7 @@ def parse_when(t: str, now: datetime) -> When:
             if d < today:
                 w.issue = "past"
             elif d.weekday() == 6:
-                w.issue = "sunday"
+                w.issue, w.wanted = "sunday", d
             elif d > today + timedelta(days=MAX_AHEAD):
                 w.issue = "too_far"
             else:
@@ -210,7 +221,9 @@ def parse_when(t: str, now: datetime) -> When:
     slots = []
     for s, pat in SLOT_RX.items():
         for m in pat.finditer(rest):
-            if not _negated(t, *m.span()):
+            if _negated(t, *m.span()):
+                w.doubt = True
+            else:
                 slots.append((m.start(), s))
             rest = rest[:m.start()] + " " * (m.end() - m.start()) + rest[m.end():]
     if re.search(r"\bgood\s+(?:morning|afternoon|evening)\b", t) and len(slots) >= 1:
@@ -218,6 +231,7 @@ def parse_when(t: str, now: datetime) -> When:
         slots = [s for s in slots if s[0] != g.end()]
     if slots:
         slots.sort()
+        w.doubt = w.doubt or len({s[1] for s in slots}) > 1
         w.slot = slots[-1][1] if FIX.search(t) else slots[0][1]
     else:
         for m in HOUR.finditer(rest):

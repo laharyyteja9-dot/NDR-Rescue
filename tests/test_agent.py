@@ -283,3 +283,39 @@ async def test_after_a_date_and_explicit_language(world, chat):
     world.add("A1")
     _, r = await chat("A1", "Any day after 27th is fine, morning", "please reply in Hindi", "haan")
     assert world.effects["A1"][0][1]["date"] == "2026-12-28" and "जाँच" in r[2][0] and r[3][0].startswith("हो गया")
+
+
+@pytest.mark.parametrize("text,date,slot", [
+    ("Not in the morning, tomorrow evening please", 15, "evening"), ("subah subah mat aana, kal shaam theek rahega", 15, "evening"),
+    ("காலையில் வேண்டாம், நாளை மாலை வாருங்கள்", 15, "evening"), ("I'm travelling till Wednesday, Thursday evening is good", 17, "evening"),
+    ("मैं बुधवार तक बाहर हूँ, गुरुवार सुबह दे दीजिए", 17, "morning"), ("send it back. hmm wait, my wife wants it. tomorrow evening", 15, "evening"),
+])
+async def test_never_books_the_time_they_rejected(world, chat, text, date, slot):
+    world.add("A1", reason="CUSTOMER_REFUSED")
+    await chat("A1", text, "yes")
+    (kind, body), = world.effects["A1"]
+    assert kind == "reattempt" and body["date"].endswith(str(date)) and body["slot"] == slot
+
+
+async def test_sunday_offers_monday_but_waits_for_yes(world, chat):
+    clock.freeze(FRI)
+    world.add("A1", lang="hinglish")
+    _, r = await chat("A1", "parso shaam ko bhej do")
+    assert "Sunday ko delivery nahi hoti" in r[1][0] and "28 Dec" in r[1][0] and not world.effects["A1"]
+
+
+async def test_tamil_word_for_done_is_not_message(world, chat):
+    world.add("A1", lang="ta")
+    cid, _ = await chat("A1", "யாரோ தவறாக ஆர்டர் செய்திருக்கிறார்கள், எனக்கு வேண்டாம்")
+    assert (await E.conv_by_id(cid))["status"] == "confirming"
+
+
+async def test_quick_replies_match_what_the_bot_understands(world, chat):
+    from app.main import QUICK
+    for i, (lang, (yes, change)) in enumerate(QUICK.items()):
+        world.add(f"Q{i}", lang="en")
+        cid, r = await chat(f"Q{i}", "tomorrow evening", change)
+        assert (await E.conv_by_id(cid))["status"] == "open"
+        await E.handle(cid, "tomorrow evening")
+        await E.handle(cid, yes)
+        assert len(world.effects[f"Q{i}"]) == 1, lang

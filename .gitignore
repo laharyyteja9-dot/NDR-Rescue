@@ -9,4 +9,7 @@ data/
 pack/
 *.jsonl
 !evals/challenge.jsonl
+!evals/blind.jsonl
+!evals/blind2.jsonl
+!evals/blind3.jsonl
 evals/out/

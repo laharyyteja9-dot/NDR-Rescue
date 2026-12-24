@@ -19,8 +19,8 @@ HOUSE = re.compile(rf"^(?:(?:flat|house|plot|door|h\.?\s?no|d\.?\s?no|no\.?|shop
 LM_PRE = re.compile(rf"(?:^|[,.;\s])(?:and\s+)?(landmark|nearby|near to|near|next to|beside|opposite to|opposite|opp\.?|behind|in front of|लैंडमार्क|லேண்ட்மார்க்|அடையாளம்)(?!{CH})\s*(?:is|hai|है|:|-)?\s*([^,.;।\n]+)", I)
 LM_POST = re.compile(rf"([^,.;।\n]+?)\s*(ke paas|ke pass|ke pas|ke saamne|ke samne|ke bagal|ke peeche|ke piche|k paas|के पास|के सामने|के पीछे|के बगल में|அருகில்|அருகே|பக்கத்தில்|எதிரில்|எதிரே|பின்னால்)(?!{CH})", I)
 LEAD = re.compile(
-    r"^(?:(?:hi|hello|haan|han|ji|yes|ok|sorry|no|the|my|mera|meri|please|pls|correct|full|new|naya|sahi|right|complete|updated|delivery|actual|"
-    r"address|addr|pata|deliver(?:y)?|send|update|change|note|it|is|it's|its|hai|this|to|at|galat|wrong|incorrect|missing|tha|house no(?!\.?\s*#?\w?-?\d)|house number(?!\s*#?\w?-?\d)|ghar ka number(?!\s*\d)|"
+    r"^(?:(?:hi|hello|haan|han|ji|yes|ok|sorry|no|the|my|mera|meri|please|pls|correct|full|new|naya|sahi|ab|now|one is|right|complete|updated|delivery|actual|"
+    r"address|addr|pata|deliver(?:y)?|send|update|change|note|it's|its|it is|it|is|hai|this|to|at|galat|wrong|incorrect|missing|tha|house no(?!\.?\s*#?\w?-?\d)|house number(?!\s*#?\w?-?\d)|ghar ka number(?!\s*\d)|"
     r"pura|poora|and|aur|use|ka|yeh|ye|मेरा|पता|है|सही|नया|पूरा|गलत|यह|हां|हाँ|முகவரி|சரியான|என்|புதிய|முழு|தவறு|landmark)\b[\s:,\-]*"
     r"|(?:मेरा|पता|है|सही|नया|पूरा|गलत|यह|हां|हाँ|முகவரி|சரியான|என்|புதிய|முழு|தவறு)[\s:,\-]+)+", I)
 TRAIL = re.compile(r"(?:(?:^|[\s,.;:\-]+)(?:hai|h|है|please|pls|plz|thanks|thank you|ok|only|par|pe|mein|me|में|पर|ஆகும்|தான்|bhej do|bhejo|aana|deliver|and|aur|और|with|के|ke))+[\s,.;]*$", I)

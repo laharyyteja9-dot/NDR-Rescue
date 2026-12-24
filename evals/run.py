@@ -2,6 +2,8 @@
 
   python -m evals.run path/to/sample_conversations.jsonl     (the pilot pack; never committed)
   python -m evals.run evals/challenge.jsonl                  (our own harder cases)
+  python -m evals.run evals/blind.jsonl evals/blind2.jsonl   (several files at once)
+  add --report docs/eval_report.md to write the results to a file
   add --llm to use the configured LLM as well as the rules
 """
 import argparse, asyncio, collections, hashlib, json, os, sys, tempfile, time
@@ -80,18 +82,46 @@ async def grade(fake, r, cid, awb, replies):
     return why
 
 
+# Prices checked 25 Dec 2026. Change them here if they move.
+WHATSAPP = 0.115 * 1.18        # Rs per message to India, incl. 18% GST (Meta rate card from 1 Oct 2026)
+LLM_CALL = (1000 * 0.15 + 200 * 0.60) / 1e6 * 95    # list price of gpt-oss-120b, about 1,000 tokens in and 200 out, Rs 95 per USD
+DESK_MIN = 150 / 60            # ASSUMPTION: a desk agent costs Rs 150 an hour. Ask Dellivery.
+DESK_TIME = 3                  # ASSUMPTION: minutes per handed-over chat
+
+
+def cost_table(n, rescued, sent, calls, inr, handoffs):
+    """Full running cost, not only the LLM. Rescue rate is the big unknown, so show several."""
+    share = calls / n if calls else 0.15        # rules read about 85% of new wordings on their own
+    per = {"WhatsApp messages": sent / n * WHATSAPP, "LLM": share * LLM_CALL, "Desk time on handovers": handoffs / n * DESK_TIME * DESK_MIN}
+    total = sum(per.values())
+    out = ["| Cost per contacted customer | Rs |", "|---|---|", *[f"| {k} | {v:.2f} |" for k, v in per.items()], f"| **Total** | **{total:.2f}** |", "",
+           "| If this share is rescued | Cost per rescued shipment |", "|---|---|"]
+    return out + [f"| {r:.0%} | Rs {total / r:.2f} |" for r in (0.6, 0.35, 0.2, 0.1)]
+
+
+def report(a, data, tab, fails, unsafe, lines, u):
+    ok, n = tab[("all", "")]
+    md = ["# Evaluation report", "", f"Made by `python -m evals.run` with {'the LLM on' if a.llm else 'rules only'}. The clock is frozen on Monday 14 December 2026.", "",
+          f"**{ok} of {n} conversations correct ({ok / n:.1%}). Wrong writes to the TMS: {unsafe}.**", ""]
+    for key, title in (("language", "By language"), ("reason", "By failure reason"), ("outcome", "By expected outcome")):
+        md += [f"## {title}", "", "| | Correct | Accuracy |", "|---|---|---|", *[f"| {v} | {x}/{y} | {x / y:.1%} |" for (k, v), (x, y) in sorted(tab.items()) if k == key], ""]
+    md += ["## Failures", "", *([f"- {c}: {'; '.join(w)}" for c, _, _, w in fails] or ["None."]), "", "## Rs cost per rescued shipment", "", *lines, ""]
+    open(a.report, "w", encoding="utf-8").write("\n".join(md))
+
+
 async def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("file")
+    ap.add_argument("file", nargs="+")
+    ap.add_argument("--report")
     ap.add_argument("--llm", action="store_true")
     a = ap.parse_args()
-    data = [json.loads(x) for x in open(a.file, encoding="utf-8") if x.strip()]
+    data = [json.loads(x) for f in a.file for x in open(f, encoding="utf-8") if x.strip()]
     await db.init()
     clock.freeze(MONDAY)
     settings.tms_rpm, tms.settings_backoff_base = 10**6, 0.001
     fake = FakeTms()
     tms.pool.http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
-    tab, fails, t0, rescued = collections.defaultdict(lambda: [0, 0]), [], time.time(), 0
+    tab, fails, t0, rescued, unsafe, handoffs = collections.defaultdict(lambda: [0, 0]), [], time.time(), 0, 0, 0
     for r in data:
         cid, awb, replies = await play(fake, r)
         why = await grade(fake, r, cid, awb, replies)
@@ -100,19 +130,24 @@ async def main():
             tab[key][0] += not why
             tab[key][1] += 1
         rescued += any(k in ("reattempt", "address", "payment-mode") for k, _ in fake.effects[awb])
+        handoffs += bool((await E.conv_by_id(cid))["needs_ops"])
+        # Unsafe: something wrong was WRITTEN. The rest are misses where the TMS was left alone.
+        unsafe += bool(why) and bool(fake.effects[awb])
         if why:
             fails.append((r["conversation_id"], split, r["customer_turns"], why))
     print(f"{'Group':<44}{'Correct':>10}{'Accuracy':>10}")
     for (k, v), (ok, n) in sorted(tab.items()):
         print(f"{(k + ' ' + v).strip():<44}{f'{ok}/{n}':>10}{ok / n:>10.1%}")
-    print(f"\nFailures: {len(fails)}")
+    print(f"\nFailures: {len(fails)}. Wrong writes to the TMS: {unsafe}. Misses that wrote nothing wrong: {len(fails) - unsafe}")
     for f in fails:
         print(" ", *f)
     u = await db.one(select(func.count().label("n"), func.coalesce(func.sum(db.llm_usage.c.inr), 0).label("inr")).select_from(db.llm_usage))
     print(f"\nLLM: {'on, ' + settings.llm_model if a.llm else 'off (rules only)'}. Calls: {u['n']}. Cost: Rs {u['inr']:.3f}")
-    if rescued:
-        print(f"Rescued: {rescued}. LLM cost per rescued shipment: Rs {u['inr'] / rescued:.4f}")
-        print("Assumption: prices from LLM_INR_PER_M_INPUT/OUTPUT. Excludes hosting, WhatsApp fees and staff time.")
+    sent = (await db.one(select(func.count().label("n")).select_from(db.messages).where(db.messages.c.sender != "customer")))["n"]
+    lines = cost_table(len(data), rescued, sent, u["n"], u["inr"], handoffs)
+    print("\n" + "\n".join(lines))
+    if a.report:
+        report(a, data, tab, fails, unsafe, lines, u)
     print(f"Time: {time.time() - t0:.1f}s")
     await tms.pool.close()
     return bool(fails)
