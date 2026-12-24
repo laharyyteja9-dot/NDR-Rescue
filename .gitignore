@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.venv/
+*.db
+.pytest_cache/
+# pilot pack and anything derived from customer data must never be committed
+data/
+pack/
+*.jsonl
+!evals/challenge.jsonl
+evals/out/
