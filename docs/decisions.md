@@ -36,5 +36,8 @@ Still an assumption: slot hours. We close today's slots at 9:00, 12:00 and 16:00
 ## Pincode check (B2)
 We use the TMS endpoint `GET /v1/pincodes/{pincode}`, so no separate dataset is needed. It runs before every address write, on the customer's new pincode or on the one already on record. If the TMS cannot answer, we continue: the TMS also rejects pincodes it does not serve.
 
+## Which AI model
+The deployed app uses `openai/gpt-oss-120b` on Groq's free plan, through the OpenAI-compatible adapter. We did not use Gemini's free tier because Google may use free-tier content to improve its products, and Legal is strict about customer data. Prompts are masked either way. Anthropic is also supported by changing settings only.
+
 ## Cost per rescue
 `(LLM + message fees + calls + desk time) / rescued shipments`. The app measures only the LLM part. With rules alone that part is Rs 0. Set your provider's prices in `LLM_INR_PER_M_INPUT` and `_OUTPUT`, then run the evals with `--llm`. WhatsApp fees and desk time will be the larger costs in a real rollout.

@@ -56,6 +56,7 @@ Results against the **real TMS sandbox**, same day, app running locally unless n
 |---|---|
 | `live_check`: English address, Hinglish re-attempt, Hindi prepaid, Tamil return, Hindi opt-out | 5/5, exactly one write each |
 | Same `live_check` against the deployed site | 5/5, exactly one write each; slowest reply 0.6s |
+| AI on the deployed site: four indirect replies the rules cannot read ("the seller can keep this parcel"), one per language | 4/4 understood in about 1s; nothing written before the customer confirms |
 | 16 bookings in four languages during a full sync, with real 500s | 16/16 booked exactly once; slowest "yes" 0.5s; 2,000 of 2,000 NDRs synced |
 
 ## Test hooks (`EVAL_HOOKS_ENABLED=true`)
@@ -69,7 +70,7 @@ Keys are encrypted in the database, never logged, and each has its own data and 
 2. On Render, create a Blueprint from this repo (`render.yaml`) and fill in the secrets it asks for.
 3. Set `PUBLIC_URL`, open `/healthz`, then run `scripts.probe_tms` and `scripts.live_check`.
 
-Keep exactly one instance. Render's free plan sleeps after 15 idle minutes, and waking takes about a minute, so use a paid instance during judging. The background worker keeps the database awake: a free Neon project (100 compute hours a month) lasts roughly 16 days at the smallest size.
+Keep exactly one instance. Render's free plan sleeps after 15 idle minutes, and waking takes about a minute, so use a paid instance, or open the site a few minutes before a demo. The background worker keeps the database awake: a free Neon project (100 compute hours a month) lasts roughly 16 days at the smallest size.
 
 Every setting is explained in [.env.example](.env.example).
 
@@ -79,7 +80,8 @@ Every setting is explained in [.env.example](.env.example).
 - Hindi and Tamil replies need a native speaker's review. Tamil typed in Roman letters is understood, but answered in Tamil script.
 - A confirmed booking cannot be changed in chat; it goes to the desk.
 - Masking catches known names, common names, phones, emails and addresses. An unusual third person's name could pass.
-- Voice is keypad only and calls a single test number.
+- Voice is keypad only and calls a single test number. It is tested in code; no real call has been placed.
+- The live demo uses Groq's free plan (about 100 AI calls a day). When that runs out, the rules carry on alone.
 - One process only. See [docs/decisions.md](docs/decisions.md).
 
 More: [discovery](docs/discovery.md) · [decisions](docs/decisions.md) · [walkthrough](docs/walkthrough.md)
