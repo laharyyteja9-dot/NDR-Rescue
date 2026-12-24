@@ -1,0 +1,21 @@
+services:
+  - type: web
+    name: ndr-rescue
+    runtime: docker
+    region: singapore
+    plan: free            # sleeps after 15 idle minutes; "starter" does not. See README.
+    numInstances: 1       # required: limiter and locks are in-process
+    healthCheckPath: /healthz
+    envVars:
+      - {key: APP_ENV, value: production}
+      - {key: EVAL_HOOKS_ENABLED, value: "true"}
+      - {key: APP_SECRET, generateValue: true}
+      - {key: WEBHOOK_SECRET, generateValue: true}
+      - {key: DATABASE_URL, sync: false}
+      - {key: OPS_PASSWORD, sync: false}
+      - {key: PUBLIC_URL, sync: false}
+      - {key: PILOT_TMS_KEY, sync: false}
+      - {key: LLM_PROVIDER, sync: false}
+      - {key: LLM_MODEL, sync: false}
+      - {key: LLM_BASE_URL, sync: false}
+      - {key: LLM_API_KEY, sync: false}

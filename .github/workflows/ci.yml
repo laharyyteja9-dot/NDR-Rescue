@@ -1,0 +1,22 @@
+name: CI
+on: [push, pull_request]
+permissions: {contents: read}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env: {POSTGRES_PASSWORD: ci, POSTGRES_DB: ndr}
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.13", cache: pip}
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+      - run: python -m pytest -q
+        env: {DATABASE_URL: "postgresql://postgres:ci@localhost:5432/ndr"}
+      - run: python -m evals.run evals/challenge.jsonl
+      - run: docker build -t ndr-rescue .
