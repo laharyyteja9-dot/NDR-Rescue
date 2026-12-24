@@ -1,0 +1,76 @@
+# Dellivery NDR Rescue
+
+When a cash-on-delivery parcel fails, this agent chats with the customer in English, Hinglish, Hindi or Tamil, agrees a fix, and writes it to the transport management system (TMS) exactly once.
+
+**Live URL:** _add after deployment_ · Ops console: `/ops` · Judge demo: `/`
+
+## Architecture
+```mermaid
+flowchart LR
+  TMS[(TMS)] -- poll + webhook hint --> W[Worker]
+  W --> E[Conversation engine<br/>state machine]
+  C[Web chat] <--> E
+  H[Test hooks] <--> E
+  V[Voice call<br/>keypad] <--> E
+  E --> N[Rules: language, dates,<br/>address, intent]
+  N -. unsure, masked text .-> L[LLM labels only]
+  E --> G[Promise and opt-out guard] --> C
+  E --> Q[Write ledger<br/>saved before sending]
+  Q -- limiter, idempotency key,<br/>read-back --> TMS
+  E --> P[(Postgres<br/>append-only timeline)]
+  P --> O[Ops console]
+  O -- take over --> E
+```
+
+## Run it
+```bash
+cp .env.example .env            # fill APP_SECRET and OPS_PASSWORD
+docker compose up --build       # http://localhost:8000
+```
+Without Docker (uses SQLite):
+```bash
+pip install -r requirements-dev.txt
+python -m scripts.serve_fake_tms &       # local TMS with random errors; keys key-a, key-b; AWBs DEMO000-DEMO039
+TMS_BASE_URL=http://127.0.0.1:9100 EVAL_HOOKS_ENABLED=true OPS_PASSWORD=choose-a-password uvicorn app.main:app
+```
+
+## Test and evaluate
+```bash
+python -m pytest                                        # includes 500s, 429s, timeouts and lost responses
+python -m evals.run evals/challenge.jsonl               # our harder cases
+python -m evals.run /path/to/sample_conversations.jsonl # pilot pack, kept out of this repo
+python -m scripts.probe_tms                             # learn the real TMS's behaviour
+python -m scripts.live_check https://your-app           # four languages through the live hooks, then checks the TMS
+```
+Results on 25 Dec 2026, rules only, fake TMS:
+
+| Set | Score | Read it like this |
+|---|---|---|
+| Pilot samples | 300/300 (first full run: 299) | Repeats a few patterns, and we saw all of it. The 30% "held-out" split is a regression guard, not a blind test. |
+| Challenge set, first run | **84/87** | Our honest estimate for unseen messages |
+| Challenge set, now | 87/87 | After fixing those three, so no longer blind |
+
+## Test hooks (`EVAL_HOOKS_ENABLED=true`)
+- `POST /api/eval/conversations` with `{"awb", "tms_api_key"}` returns `{"conversation_id", "messages": [{"text"}]}`
+- `POST /api/eval/conversations/{id}/messages` with `{"text"}` returns `{"messages": [{"text"}]}` after any TMS write has finished
+
+Keys are encrypted in the database, never logged, and each has its own data and rate limiter. An empty `messages` list means the bot is silent on purpose: opt-out, human takeover, or repeated abuse. If the TMS has not confirmed a write within `WRITE_DEADLINE_S`, the reply says so.
+
+## Deploy
+1. Create a Postgres database and copy its connection string.
+2. On Render, create a Blueprint from this repo (`render.yaml`) and fill in the secrets it asks for.
+3. Set `PUBLIC_URL`, open `/healthz`, then run `scripts.probe_tms` and `scripts.live_check`.
+
+Keep exactly one instance. Render's free plan sleeps after 15 idle minutes, and waking takes about a minute, so use a paid instance during judging. The background worker keeps the database awake: a free Neon project (100 compute hours a month) lasts roughly 16 days at the smallest size.
+
+Every setting is explained in [.env.example](.env.example).
+
+## Known limits
+- The TMS docs do not publish response formats. Until `probe_tms` has been run, our reading of them is an assumption.
+- Hindi and Tamil replies need a native speaker's review. Tamil typed in Roman letters is understood, but answered in Tamil script.
+- A confirmed booking cannot be changed in chat; it goes to the desk.
+- Masking catches known names, common names, phones, emails and addresses. An unusual third person's name could pass.
+- Voice is keypad only and calls a single test number.
+- One process only. See [docs/decisions.md](docs/decisions.md).
+
+More: [discovery](docs/discovery.md) · [decisions](docs/decisions.md) · [walkthrough](docs/walkthrough.md)

@@ -1,0 +1,33 @@
+# Decisions and trade-offs
+
+| Decision | Why | What we gave up |
+|---|---|---|
+| **Rules read first; the LLM helps only when rules are unsure** | Most replies are short ("kal shaam", "STOP"). Rules are instant, free, private and testable. If the LLM is down, core flows still work. | More word lists to maintain |
+| **The LLM only labels messages** | It returns intent, day, slot and language from fixed lists. Code checks them and decides. It never writes a reply or calls the TMS. | Replies sound less varied |
+| **Every reply is a fixed template** | A sentence that was never written cannot promise a refund. | Four translations per sentence |
+| **"Yes" counts only for the exact plan shown** | We store a fingerprint of the plan. "Yes, but evening" changes it, so we ask again. | Sometimes one more message |
+| **Repeating "I never ordered it" counts as yes to a return** | Ritu: "If they insist, we mark RTO. Don't fight." | - |
+| **One delivery decision per failed attempt, enforced by the database** | A unique column covers both re-attempt and return, so two quick messages or a restart cannot double book. | Changing a booking needs the desk |
+| **After an unclear write: read, then resend** | Two protections: we do not resend until a read shows it did not happen, and every resend has the same Idempotency-Key. A chaos test found that we once resent without a successful read; now we never do. | A slower answer when the TMS is bad |
+| **No confirmation means we say so** | The customer hears "being processed", ops sees a flag, and a worker keeps trying. | Less satisfying reply |
+| **27 calls a minute, 10 kept for live chat** | Leaves room under 30. Judges reading the TMS with the same key share that limit. | Slower bulk sync |
+| **Webhook is only a hint** | Karan said it drops events. We re-read the NDR and poll anyway. | Extra calls |
+| **Opt-out follows the phone, not the parcel** | One STOP covers every shipment for that number under that key. We block locally first, then tell the TMS. | - |
+| **Anger is not an opt-out** | "Stop wasting my time" closes politely; "stop messaging me" opts out. This matches the sample answers. | - |
+| **Voice uses the keypad only** | No speech goes to a third party, and digits work the same in every language. | Cannot fix an address by phone |
+| **Calls go only to one test number** | Numbers in the data may belong to real people. | - |
+| **One server process** | The limiter and locks stay simple and correct. Data is in Postgres, so restarts are safe. | To scale out, move both to Postgres or Redis |
+| **Polling every 3-4 seconds in chat and console** | Simple and survives reconnects. | Slight delay |
+
+## Assumptions to confirm against the live TMS
+The docs page does not publish response formats. `scripts/probe_tms.py` checks each of these:
+- where the NDR list, next page and serviceable flag appear
+- how a shipment shows a re-attempt, address, prepaid, return and opt-out (`shows()` in `app/tms.py`)
+- what happens when a second booking is sent with a new key
+- slot hours: we close today's slots at 9:00, 12:00 and 16:00 IST
+
+## Pincode check (B2)
+We use the TMS endpoint `GET /v1/pincodes/{pincode}`, so no separate dataset is needed. It runs before every address write, on the customer's new pincode or on the one already on record. If the TMS cannot answer, we continue: the TMS also rejects pincodes it does not serve.
+
+## Cost per rescue
+`(LLM + message fees + calls + desk time) / rescued shipments`. The app measures only the LLM part. With rules alone that part is Rs 0. Set your provider's prices in `LLM_INR_PER_M_INPUT` and `_OUTPUT`, then run the evals with `--llm`. WhatsApp fees and desk time will be the larger costs in a real rollout.
