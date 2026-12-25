@@ -45,6 +45,7 @@ class Settings:
     # Console
     ops_user: str = field(default_factory=lambda: os.getenv("OPS_USER", "ops"))
     ops_password: str = field(default_factory=lambda: os.getenv("OPS_PASSWORD", ""))
+    judge_password: str = field(default_factory=lambda: os.getenv("JUDGE_PASSWORD", ""))   # public test login "judge"
     # LLM: none | anthropic | openai (any OpenAI-compatible endpoint)
     llm_provider: str = field(default_factory=lambda: os.getenv("LLM_PROVIDER", "none").lower())
     llm_key: str = field(default_factory=lambda: os.getenv("LLM_API_KEY", ""))

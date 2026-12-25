@@ -8,9 +8,9 @@ When a cash-on-delivery parcel fails, this agent chats with the customer in Engl
 | What | Where | Login |
 |---|---|---|
 | Play a customer | https://ndr-rescue-kiyi.onrender.com | None. Paste your own TMS sandbox key. |
-| Ops console | https://ndr-rescue-kiyi.onrender.com/login | _To be added before submission_ |
+| Ops console | https://ndr-rescue-kiyi.onrender.com/login | Username `judge`, password `ndr-judge-2026` |
 
-The site holds sandbox data only. The first request may take up to a minute while the free server wakes up.
+The console login is public on purpose: the site holds sandbox data only, and this login can take over chats but only view brand rules. Changing them needs the private `ops` login; `tests/test_agent.py` shows the rules being enforced. The first request may take up to a minute while the free server wakes up.
 
 ## Feature status
 | Item | Status | Evidence |

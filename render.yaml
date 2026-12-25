@@ -13,6 +13,7 @@ services:
       - {key: WEBHOOK_SECRET, generateValue: true}
       - {key: DATABASE_URL, sync: false}
       - {key: OPS_PASSWORD, sync: false}
+      - {key: JUDGE_PASSWORD, value: "ndr-judge-2026"}   # public on purpose: sandbox data only, documented in README
       - {key: PUBLIC_URL, sync: false}
       - {key: PILOT_TMS_KEY, sync: false}
       - {key: LLM_PROVIDER, sync: false}

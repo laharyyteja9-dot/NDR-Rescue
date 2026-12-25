@@ -195,7 +195,8 @@ async def login(req: Request, username: str = Form(), password: str = Form()):
     recent = [x for x in _fails.get(ip, []) if x > time.time() - 300]
     if len(recent) >= 10:
         raise HTTPException(429, "Too many attempts. Wait five minutes.")
-    good = bool(settings.ops_password) and hmac.compare_digest(username.encode(), settings.ops_user.encode()) & hmac.compare_digest(password.encode(), settings.ops_password.encode())
+    accounts = [(settings.ops_user, settings.ops_password), ("judge", settings.judge_password)]
+    good = any([bool(p) and hmac.compare_digest(username.encode(), n.encode()) & hmac.compare_digest(password.encode(), p.encode()) for n, p in accounts])
     if not good:
         _fails[ip] = recent + [time.time()]
         return RedirectResponse("/login?error=1", 303)
@@ -314,13 +315,15 @@ async def ops_metrics(brand: str = "", _=Depends(user)):
 
 
 @app.get("/api/ops/brands")
-async def ops_brands(_=Depends(user)):
+async def ops_brands(u=Depends(user)):
     names = {r["brand"] for r in await rows(select(S.c.brand).distinct())} | set(await brands.all_saved())
-    return {"brands": {n: await brands.get(n) for n in sorted(names)}, "actions": brands.ACTIONS, "languages": brands.LANGS, "tones": brands.TONES}
+    return {"brands": {n: await brands.get(n) for n in sorted(names)}, "actions": brands.ACTIONS, "languages": brands.LANGS, "tones": brands.TONES, "read_only": u == "judge"}
 
 
 @app.put("/api/ops/brands/{brand}")
 async def ops_brand_save(brand: str, cfg: dict = Body(...), u=Depends(user)):
+    if u == "judge":
+        raise HTTPException(403, "The judge login can view brand rules but not change them.")
     try:
         return await brands.save(brand[:80], cfg, u)
     except ValueError as e:

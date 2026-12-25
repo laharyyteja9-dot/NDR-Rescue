@@ -143,3 +143,17 @@ async def test_webhook_is_registered_once_and_only_hints(web, monkeypatch):
     await worker.register_webhook()
     assert sent == [("/v1/webhooks", {"url": "https://x.example/webhooks/tms/s3cret"})]
     monkeypatch.undo()
+
+
+async def test_judge_login_can_see_everything_but_not_change_brand_rules(web, monkeypatch):
+    from app import brands
+    monkeypatch.setattr(settings, "judge_password", "")
+    assert "error" in (await web.post("/login", data={"username": "judge", "password": "x"})).headers["location"]   # off unless set
+    monkeypatch.setattr(settings, "judge_password", "judge-pass")
+    assert "error" in (await web.post("/login", data={"username": "ops", "password": "judge-pass"})).headers["location"]
+    await brands.save("Plum", {"tone": "formal"}, "ops")
+    assert (await web.post("/login", data={"username": "judge", "password": "judge-pass"})).headers["location"] == "/ops"
+    assert (await web.get("/api/ops/metrics")).status_code == 200
+    assert (await web.get("/api/ops/brands")).json()["read_only"] is True
+    assert (await web.put("/api/ops/brands/Plum", json={"tone": "friendly"})).status_code == 403
+    assert (await brands.get("Plum"))["tone"] == "formal"
