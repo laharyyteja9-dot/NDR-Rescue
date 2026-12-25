@@ -4,23 +4,32 @@ When a cash-on-delivery parcel fails, this agent chats with the customer in Engl
 
 **Live:** https://ndr-rescue-kiyi.onrender.com (judge demo) · [Ops console](https://ndr-rescue-kiyi.onrender.com/ops)
 
+## Test logins
+| What | Where | Login |
+|---|---|---|
+| Play a customer | https://ndr-rescue-kiyi.onrender.com | None. Paste your own TMS sandbox key. |
+| Ops console | https://ndr-rescue-kiyi.onrender.com/login | _To be added before submission_ |
+
+The site holds sandbox data only. The first request may take up to a minute while the free server wakes up.
+
+## Feature status
+| Item | Status | Evidence |
+|---|---|---|
+| Test hooks | Live | `scripts/live_check.py` |
+| M1 Discovery note | Done | [docs/discovery.md](docs/discovery.md) |
+| M2 TMS integration | Live | `tests/test_tms.py`: 500s, 429s, timeouts, lost responses |
+| M3 Conversation agent | Live | [docs/eval_report.md](docs/eval_report.md) |
+| M4 Write-back and timeline | Live | `app/writes.py`, console timeline |
+| M5 Ops console | Live | `/ops` |
+| M6 Safety | Live | `tests/test_safety.py` |
+| G1 Eval harness, cost per rescue | Done | [docs/eval_report.md](docs/eval_report.md) |
+| G2 Brand rules | Live | Console, "Brand rules" |
+| Bonus: Hindi and Tamil script | Live | Reply in either script |
+| Bonus: pincode serviceability | Live | TMS pincode endpoint, before every address write |
+| Bonus: outbound voice call | **Built and tested in code, not live** | `app/voice.py`; needs a paid Twilio account |
+
 ## Architecture
-```mermaid
-flowchart LR
-  TMS[(TMS)] -- poll + webhook hint --> W[Worker]
-  W --> E[Conversation engine<br/>state machine]
-  C[Web chat] <--> E
-  H[Test hooks] <--> E
-  V[Voice call<br/>keypad] <--> E
-  E --> N[Rules: language, dates,<br/>address, intent]
-  N -. unsure, masked text .-> L[LLM labels only]
-  E --> G[Promise and opt-out guard] --> C
-  E --> Q[Write ledger<br/>saved before sending]
-  Q -- limiter, idempotency key,<br/>read-back --> TMS
-  E --> P[(Postgres<br/>append-only timeline)]
-  P --> O[Ops console]
-  O -- take over --> E
-```
+The bot reads a message with rules, asks the LLM only when unsure, repeats the plan, waits for a yes, and writes to the TMS exactly once. Diagram, data model and trade-offs: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ## Run it
 ```bash
@@ -78,6 +87,20 @@ Keys are encrypted in the database, never logged, and each has its own data and 
 Keep exactly one instance. Render's free plan sleeps after 15 idle minutes, and waking takes about a minute, so use a paid instance, or open the site a few minutes before a demo. The background worker keeps the database awake: a free Neon project (100 compute hours a month) lasts roughly 16 days at the smallest size.
 
 Every setting is explained in [.env.example](.env.example).
+
+## AI usage log
+**Building it.** Built with Claude (Anthropic), working from Lahari's written specification.
+
+| Work | Who |
+|---|---|
+| Requirements, scope and priorities | Lahari |
+| Code, tests, eval sets and first drafts of the docs | Claude, in one long guided session on 24-25 December 2026 |
+| Accounts, deployment and settings | Lahari |
+| Trying the live chat and console by hand | Lahari |
+| Automated tests and live checks against the TMS sandbox | Claude |
+| Hindi and Tamil wording | Drafted by Claude, then checked by readers of each language |
+
+**Running it.** The live app uses `openai/gpt-oss-120b` on Groq to label messages the rules cannot read. It sees masked text only. It never writes replies and never touches the TMS.
 
 ## Known limits
 - The TMS docs do not describe the webhook body, so we only look for an AWB in it and read everything else from the API.

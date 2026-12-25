@@ -2,8 +2,8 @@
 
 ## The honest number: conversations the bot had never seen
 
-The 300 pilot samples repeat a few sentence patterns, so a high score there proves little. We wrote four more sets by hand
-and scored each one **before** fixing anything. "Wrong write" is the dangerous kind of mistake; the rest left the TMS alone.
+The 300 pilot samples repeat a few sentence patterns, so a high score there proves little. Four more sets were written for this project
+(by Claude, see the AI usage log) and each was scored **before** fixing anything. "Wrong write" is the dangerous kind of mistake; the rest left the TMS alone.
 
 | Blind set | What is in it | Score before any fix | Wrong writes |
 |---|---|---|---|
@@ -15,7 +15,7 @@ and scored each one **before** fixing anything. "Wrong write" is the dangerous k
 
 What this taught us: rules are safe and fast but miss indirect wording, and the AI closes most of that gap. Every miss was then
 fixed and kept as a regression test, so all sets now pass and are no longer blind. Expect new wordings to land nearer 80-85% than 100%.
-One set was small and we wrote them all ourselves, so treat these as estimates.
+The sets are small and written by the same AI that built the bot, so treat these as estimates.
 
 ## Pilot samples
 
