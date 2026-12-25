@@ -1,6 +1,6 @@
 """Every sentence the bot can say, in four languages. The LLM never writes customer-facing text.
 
-A native speaker should review hi and ta before a real rollout (see README, known limits).
+The main hi replies were reviewed by a Hindi speaker. ta still needs a native review before a real rollout.
 """
 L = ("en", "hinglish", "hi", "ta")
 DAYS = {"en": "Mon Tue Wed Thu Fri Sat Sun".split(), "hinglish": "Mon Tue Wed Thu Fri Sat Sun".split(),

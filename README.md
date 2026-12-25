@@ -82,7 +82,7 @@ Every setting is explained in [.env.example](.env.example).
 ## Known limits
 - The TMS docs do not describe the webhook body, so we only look for an AWB in it and read everything else from the API.
 - The pincode check returns no city. We know the city for the ten pilot cities; elsewhere the city on record is kept.
-- Hindi and Tamil replies need a native speaker's review. Tamil typed in Roman letters is understood, but answered in Tamil script.
+- A Hindi speaker (Lahari) has reviewed the main Hindi replies. The Tamil replies still need a native speaker's review. Tamil typed in Roman letters is understood, but answered in Tamil script.
 - A confirmed booking cannot be changed in chat; it goes to the desk.
 - Masking catches known names, common names, phones, emails and addresses. An unusual third person's name could pass.
 - Voice is keypad only and calls a single test number. It is tested in code; no real call has been placed.
