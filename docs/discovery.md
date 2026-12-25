@@ -35,7 +35,7 @@ The first two need delivery results, which the sandbox does not document. On the
 - **Bot misreads a customer:** repeat the plan and wait for a yes.
 - **Money promises:** fixed replies, and a check on every message, the desk's included.
 - **Private data in AI logs:** read addresses locally, mask prompts and logs.
-- **Hindi and Tamil wording:** main Hindi replies reviewed; Tamil needs a native review before real customers.
+- **Hindi and Tamil wording:** checked by readers of each language; the client should approve it before real customers.
 
 ## Contradictions and open questions
 1. **RTO is 31%, yet only 18% of orders fail the first attempt.** Returns cannot exceed failures on the same base. Are pilot brands worse, or is 31% a share of NDRs? The target depends on this.
